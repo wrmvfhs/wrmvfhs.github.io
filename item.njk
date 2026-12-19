@@ -82,6 +82,7 @@ permalink: "/{{ item.slug }}/"
   <a id="next-video" href="#">Next video →</a>
 </div>
 <h1 class="page-heading">{{ page_title }}</h1>
+<div class="notice-banner" role="note">Note: Some timestamps aren't recognized by the embedded player. Click the YouTube link below to view at the correct timestamp when necessary.</div>
 
 {% if yt_id %}
   {% set embed_src = "https://www.youtube.com/embed/" + yt_id %}
