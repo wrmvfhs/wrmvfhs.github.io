@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wvmvfhs</title>
+<title>Wrmvfhs</title>
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -203,6 +203,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const tbody = table.querySelector("tbody");
   const resetBtn = document.getElementById("reset-filters");
   const randomizeBtn = document.getElementById("randomize-rows");
+  const submitLink = document.querySelector(".toolbar-right a[href^='./submit']");
   const inputs = Array.from(table.querySelectorAll(".col-filter"));
   const rangeWraps = Array.from(table.querySelectorAll(".dual-slider-col"));
   const sortButtons = Array.from(table.querySelectorAll(".sort-btn"));
@@ -638,6 +639,12 @@ document.addEventListener("DOMContentLoaded", () => {
       saveListState();
     }
   });
+
+  if (submitLink) {
+    submitLink.addEventListener("click", () => {
+      saveListState();
+    });
+  }
 
   function restoreListState() {
     const shouldRestore = sessionStorage.getItem("wrRestoreList") === "1";
