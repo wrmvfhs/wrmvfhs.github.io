@@ -165,6 +165,16 @@ button:hover {
   resize: vertical;
   font: inherit;
 }
+.submission-submit-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.submission-submit {
+  padding: 4px 10px;
+  font-size: 0.9rem;
+}
 .player-wrap {
   position: relative;
   width: 100%;
