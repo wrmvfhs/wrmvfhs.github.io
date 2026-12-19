@@ -44,7 +44,7 @@ function parseCookies(cookieHeader) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
-    const allowedOrigin = env.ALLOWED_ORIGIN || "https://veryscared.github.io";
+    const allowedOrigin = env.ALLOWED_ORIGIN || "https://wrmvfhs.github.io";
 
     if (request.method === "OPTIONS") {
       return new Response(null, {
