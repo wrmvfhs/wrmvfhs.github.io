@@ -399,7 +399,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (key === "arrowleft" || key === "arrowright") {
           const currentTime = player.getCurrentTime();
           const duration = player.getDuration();
-          const offset = key === "arrowleft" ? -5 : 5;
+          const offset = key === "arrowleft" ? -2.5 : 2.5;
           const targetTime = Math.max(0, currentTime + offset);
           player.seekTo(duration > 0 ? Math.min(duration, targetTime) : targetTime, true);
         } else if (key === "arrowup" || key === "arrowdown") {
