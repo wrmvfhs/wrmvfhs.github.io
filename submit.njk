@@ -11,7 +11,7 @@ permalink: "/submit/"
 </head>
 <body>
 <div class="toolbar item-toolbar">
-  <a href="../">← Back to list</a>
+  <a id="back-to-list" href="../">← Back to list</a>
 </div>
 <h1 class="page-heading">Submit a video</h1>
 
@@ -45,46 +45,70 @@ permalink: "/submit/"
     <textarea id="year" name="Year" rows="2"></textarea>
   </div>
   <input class="suggestion-honeypot" id="video-submission-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
-  <button type="submit" id="video-submission-submit">Submit</button>
-  <span id="video-submission-status" class="rating-summary" role="status" aria-live="polite"></span>
+  <div class="submission-submit-wrap">
+    <button type="submit" id="video-submission-submit" class="suggestion-action submission-submit">Submit</button>
+    <span id="video-submission-status" class="rating-summary" role="status" aria-live="polite"></span>
+  </div>
 </form>
 
 <script>
-document.getElementById("video-submission-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  if (!form.reportValidity()) return;
-
-  const submitButton = document.getElementById("video-submission-submit");
-  const status = document.getElementById("video-submission-status");
-  const honeypot = document.getElementById("video-submission-website");
-  const fields = Object.fromEntries(
-    Array.from(form.querySelectorAll("textarea")).map((field) => [
-      field.name,
-      field.value.trim()
-    ])
-  );
-
-  submitButton.disabled = true;
-  status.textContent = "Submitting...";
-  try {
-    const response = await fetch("https://wr-ratings.veryscared1.workers.dev/video-submissions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fields, website: honeypot.value })
+document.addEventListener("DOMContentLoaded", () => {
+  const backLink = document.getElementById("back-to-list");
+  if (backLink) {
+    backLink.addEventListener("click", () => {
+      sessionStorage.setItem("wrRestoreList", "1");
     });
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error || "Could not submit the video.");
+  }
+
+  let resetTimer = null;
+
+  document.getElementById("video-submission-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+
+    const submitButton = document.getElementById("video-submission-submit");
+    const status = document.getElementById("video-submission-status");
+    const honeypot = document.getElementById("video-submission-website");
+    const fields = Object.fromEntries(
+      Array.from(form.querySelectorAll("textarea")).map((field) => [
+        field.name,
+        field.value.trim()
+      ])
+    );
+
+    if (resetTimer !== null) {
+      window.clearTimeout(resetTimer);
+      resetTimer = null;
     }
 
-    form.reset();
-    status.textContent = "Video submitted for review.";
-  } catch (error) {
-    status.textContent = error.message || "Could not submit the video.";
-  } finally {
-    submitButton.disabled = false;
-  }
+    submitButton.disabled = true;
+    status.textContent = "Submitting...";
+    try {
+      const response = await fetch("https://wr-ratings.veryscared1.workers.dev/video-submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fields, website: honeypot.value })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not submit the video.");
+      }
+
+      form.reset();
+      submitButton.hidden = true;
+      status.textContent = "Video submitted for review.";
+      resetTimer = window.setTimeout(() => {
+        status.textContent = "";
+        submitButton.hidden = false;
+        resetTimer = null;
+      }, 2500);
+    } catch (error) {
+      status.textContent = error.message || "Could not submit the video.";
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
 });
 </script>
 </body>
