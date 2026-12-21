@@ -31,6 +31,15 @@
 {% set rating_col_idx = col_count %}
 <div class="table-wrap">
   <table id="data-table">
+    <colgroup>
+      <col class="col-thumb-width">
+      {% for key, value in wr[0] %}
+        {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
+          <col class="{% if key == 'Video' %}col-video-width{% else %}col-equal-width{% endif %}">
+        {% endif %}
+      {% endfor %}
+      <col class="col-equal-width">
+    </colgroup>
     <thead>
       <tr id="header-label-row">
         <th rowspan="2" class="corner-header" data-col="0" data-sort-type="slug" data-default-dir="1" title="Sort by slug" aria-label="Sort by slug"></th>
@@ -124,8 +133,8 @@
               <div class="dual-slider-track-wrap">
                 <div class="dual-slider-rail"></div>
                 <div class="dual-slider-fill"></div>
-                <input type="range" class="dual-knob range-min" min="-2" max="5" step="0.1" value="-2" aria-label="Min Rating">
-                <input type="range" class="dual-knob range-max" min="-2" max="5" step="0.1" value="5" aria-label="Max Rating">
+                <input type="range" class="dual-knob range-min" min="-0.1" max="5" step="0.1" value="-0.1" aria-label="Min Rating">
+                <input type="range" class="dual-knob range-max" min="-0.1" max="5" step="0.1" value="5" aria-label="Max Rating">
               </div>
               <div class="dual-slider-readout" aria-live="polite"></div>
             </div>
@@ -217,8 +226,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let currentPage = 0;
 
+  // Index 0 = blank values (far left), Index 1 = reserved '?' (second-to-left), Index 2 = 0p/0, then resolutions
   const QUALITY_STEPS = [
-    { label: "-", score: -2 },
+    { label: "Blank", score: -2 },
     { label: "?", score: -1 },
     { label: "0", score: 0 },
     { label: "360p", score: 360 },
@@ -241,9 +251,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function getQualityScore(raw) {
     const text = String(raw || "").trim().toLowerCase();
-    if (text === "-") return -2;
+    if (!text) return -2;
     if (text === "?") return -1;
-    if (!text) return -1;
 
     const pMatch = text.match(/(\d{3,4})p\b/);
     if (pMatch) return Number(pMatch[1]);
@@ -319,13 +328,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  function formatRatingBound(val) {
-    if (val <= -2) return "-";
-    if (val < -0.5) return "?";
-    if (val < 0) return "—";
-    return Number(val).toFixed(1);
-  }
-
   function formatRangeText(wrap, minVal, maxVal) {
     const type = wrap.dataset.rangeType;
     if (type === "year") return minVal === maxVal ? `${minVal}` : `${minVal}–${maxVal}`;
@@ -335,13 +337,13 @@ document.addEventListener("DOMContentLoaded", () => {
       return a === b ? a : `${a}–${b}`;
     }
     if (type === "quality") {
-      const a = QUALITY_STEPS[minVal]?.label || "-";
+      const a = QUALITY_STEPS[minVal]?.label || "Blank";
       const b = QUALITY_STEPS[maxVal]?.label || "4K";
       return minVal === maxVal ? a : `${a}–${b}`;
     }
     if (type === "rating") {
-      const a = formatRatingBound(minVal);
-      const b = formatRatingBound(maxVal);
+      const a = minVal < 0 ? "—" : Number(minVal).toFixed(1);
+      const b = maxVal < 0 ? "—" : Number(maxVal).toFixed(1);
       return a === b ? a : `${a}–${b}`;
     }
     return "";
@@ -418,9 +420,7 @@ document.addEventListener("DOMContentLoaded", () => {
       row.style.display = pageSet.has(row) ? "" : "none";
     });
 
-    if (summaryEl) {
-      summaryEl.textContent = `${start}-${end} of ${total}`;
-    }
+    if (summaryEl) summaryEl.textContent = `${start}-${end} of ${total}`;
     if (prevBtn) prevBtn.disabled = total === 0 || currentPage <= 0;
     if (nextBtn) nextBtn.disabled = total === 0 || currentPage >= totalPages - 1;
   }
@@ -464,12 +464,11 @@ document.addEventListener("DOMContentLoaded", () => {
           const score = getQualityScore(cellText);
           const minScore = QUALITY_STEPS[minVal]?.score ?? -2;
           const maxScore = QUALITY_STEPS[maxVal]?.score ?? 2160;
-          if (maxScore === -1) return cellText === "-" || cellText === "?";
+          if (maxScore === -1) return cellText === "" || cellText === "?";
           return score >= minScore && score <= maxScore;
         }
         if (r.type === "rating") {
           const score = Number(cell?.dataset.sortValue ?? -1);
-          if (maxVal < -0.5) return cellText === "-" || cellText === "?";
           if (score < 0) return minVal < 0;
           return score >= minVal && score <= maxVal;
         }
