@@ -15,13 +15,16 @@
   <div class="toolbar-right">
     <a href="./submit/">Submit</a>
     <span aria-hidden="true">|</span>
-    <span class="last-update">Updated: {{ wrMeta.lastUpdated if wrMeta and wrMeta.lastUpdated else "12/17/26" }}</span>
+    <a href="./contact/" class="last-update">Contact</a>
   </div>
 </div>
 {% if wr and (wr | length) > 0 %}
+<div class="pagination-bar pagination-top">
+  <span id="pagination-summary" class="rating-summary" aria-live="polite">0-0 of 0</span>
+</div>
 {% set col_count = 1 %}
 {% for key, value in wr[0] %}
-  {% if key != "slug" and key != "Video Title" and key != "Count" %}
+  {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
     {% set col_count = col_count + 1 %}
   {% endif %}
 {% endfor %}
@@ -34,13 +37,12 @@
         {% set past_win_loss = false %}
         {% set label_col_idx = 1 %}
         {% for key, value in wr[0] %}
-          {% if key != "slug" and key != "Video Title" and key != "Count" %}
+          {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
             {% if key == "Win / Loss" %}{% set past_win_loss = true %}{% endif %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
-            {% set is_school = key == "School/Team" %}
             <th
-              class="col-label{% if key == 'Video' %} col-video{% endif %}{% if is_quality %} col-quality{% endif %}{% if is_school %} col-school{% endif %}"
+              class="col-label{% if key == 'Video' %} col-video{% endif %}{% if is_quality %} col-quality{% endif %}"
               data-col="{{ label_col_idx }}"
               data-default-dir="{{ -1 if past_win_loss else 1 }}"
               {% if is_quality %}data-sort-type="quality"{% endif %}
@@ -56,14 +58,13 @@
       {% set col_idx = 1 %}
       <tr id="header-filter-row">
         {% for key, value in wr[0] %}
-          {% if key != "slug" and key != "Video Title" and key != "Count" %}
+          {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
             {% if key == "Win / Loss" %}{% set past_win_loss = true %}{% endif %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
-            {% set is_school = key == "School/Team" %}
             {% set is_year = key == "Year" %}
             {% set is_date_added = key == "Date Added" %}
-            <th class="{% if key == 'Video' %}col-video{% endif %}{% if is_quality %} col-quality{% endif %}{% if is_school %} col-school{% endif %}">
+            <th class="{% if key == 'Video' %}col-video{% endif %}{% if is_quality %} col-quality{% endif %}">
               <div class="filter-cell">
                 {% if is_year %}
                   <div class="dual-slider-col" data-range-type="year" data-col="{{ col_idx }}">
@@ -90,8 +91,8 @@
                     <div class="dual-slider-track-wrap">
                       <div class="dual-slider-rail"></div>
                       <div class="dual-slider-fill"></div>
-                      <input type="range" class="dual-knob range-min" min="0" max="5" step="1" value="0" aria-label="Min Quality">
-                      <input type="range" class="dual-knob range-max" min="0" max="5" step="1" value="5" aria-label="Max Quality">
+                      <input type="range" class="dual-knob range-min" min="0" max="7" step="1" value="0" aria-label="Min Quality">
+                      <input type="range" class="dual-knob range-max" min="0" max="7" step="1" value="7" aria-label="Max Quality">
                     </div>
                     <div class="dual-slider-readout" aria-live="polite"></div>
                   </div>
@@ -123,8 +124,8 @@
               <div class="dual-slider-track-wrap">
                 <div class="dual-slider-rail"></div>
                 <div class="dual-slider-fill"></div>
-                <input type="range" class="dual-knob range-min" min="-0.1" max="5" step="0.1" value="-0.1" aria-label="Min Rating">
-                <input type="range" class="dual-knob range-max" min="-0.1" max="5" step="0.1" value="5" aria-label="Max Rating">
+                <input type="range" class="dual-knob range-min" min="-2" max="5" step="0.1" value="-2" aria-label="Min Rating">
+                <input type="range" class="dual-knob range-max" min="-2" max="5" step="0.1" value="5" aria-label="Max Rating">
               </div>
               <div class="dual-slider-readout" aria-live="polite"></div>
             </div>
@@ -162,14 +163,14 @@
                 <img
                   class="thumb"
                   src="https://i.ytimg.com/vi/{{ yt_id }}/mqdefault.jpg"
-                  alt="{{ row['School/Team'] }} thumbnail"
+                  alt="{{ video_label }} thumbnail"
                   loading="lazy"
                 >
               </a>
             {% endif %}
           </td>
           {% for key, value in row %}
-            {% if key != "slug" and key != "Video Title" and key != "Count" %}
+            {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
               {% if key == "Video" %}
                 <td class="col-video" data-sort-value="{{ video_label }}">
                   {% if value %}
@@ -177,10 +178,6 @@
                       <a href="./{{ row.slug }}/" title="{{ video_label }}">{{ video_label }}</a>
                     </div>
                   {% endif %}
-                </td>
-              {% elseif key == "School/Team" %}
-                <td class="col-school" data-sort-value="{{ value }}">
-                  <div class="school-clamp" title="{{ value }}">{{ value }}</div>
                 </td>
               {% elseif key == "Quality" %}
                 <td class="col-quality" data-sort-value="{{ video_quality }}">{{ video_quality }}</td>
@@ -195,22 +192,35 @@
     </tbody>
   </table>
 </div>
+<div class="pagination-bar pagination-bottom">
+  <button type="button" id="prev-page">Previous</button>
+  <button type="button" id="next-page">Next</button>
+</div>
 <script>
 document.addEventListener("DOMContentLoaded", () => {
   const RATINGS_API_BASE = "https://wr-ratings.veryscared1.workers.dev";
+  const PAGE_SIZE = 100;
   const table = document.getElementById("data-table");
   if (!table) return;
   const tbody = table.querySelector("tbody");
   const resetBtn = document.getElementById("reset-filters");
   const randomizeBtn = document.getElementById("randomize-rows");
   const submitLink = document.querySelector(".toolbar-right a[href^='./submit']");
+  const contactLink = document.querySelector(".toolbar-right a[href^='./contact']");
+  const summaryEl = document.getElementById("pagination-summary");
+  const prevBtn = document.getElementById("prev-page");
+  const nextBtn = document.getElementById("next-page");
   const inputs = Array.from(table.querySelectorAll(".col-filter"));
   const rangeWraps = Array.from(table.querySelectorAll(".dual-slider-col"));
   const sortButtons = Array.from(table.querySelectorAll(".sort-btn"));
   const headerLabels = Array.from(table.querySelectorAll("thead th.col-label, thead th.corner-header"));
 
+  let currentPage = 0;
+
   const QUALITY_STEPS = [
-    { label: "Any", score: 0 },
+    { label: "-", score: -2 },
+    { label: "?", score: -1 },
+    { label: "0", score: 0 },
     { label: "360p", score: 360 },
     { label: "480p", score: 480 },
     { label: "720p", score: 720 },
@@ -231,12 +241,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function getQualityScore(raw) {
     const text = String(raw || "").trim().toLowerCase();
+    if (text === "-") return -2;
+    if (text === "?") return -1;
     if (!text) return -1;
 
     const pMatch = text.match(/(\d{3,4})p\b/);
-    if (pMatch) {
-      return Number(pMatch[1]);
-    }
+    if (pMatch) return Number(pMatch[1]);
+    if (text === "0" || text === "0p") return 0;
 
     for (const [label, score] of Object.entries(NAMED_QUALITY_FALLBACKS)) {
       const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -244,7 +255,6 @@ document.addEventListener("DOMContentLoaded", () => {
         return score;
       }
     }
-
     return 0;
   }
 
@@ -288,7 +298,6 @@ document.addEventListener("DOMContentLoaded", () => {
       minEl.max = String(maxVal);
       minEl.step = "1";
       minEl.value = String(minVal);
-
       maxEl.min = String(minVal);
       maxEl.max = String(maxVal);
       maxEl.step = "1";
@@ -303,7 +312,6 @@ document.addEventListener("DOMContentLoaded", () => {
       minEl.max = String(maxMs);
       minEl.step = "86400000";
       minEl.value = String(minMs);
-
       maxEl.min = String(minMs);
       maxEl.max = String(maxMs);
       maxEl.step = "86400000";
@@ -311,24 +319,29 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  function formatRatingBound(val) {
+    if (val <= -2) return "-";
+    if (val < -0.5) return "?";
+    if (val < 0) return "—";
+    return Number(val).toFixed(1);
+  }
+
   function formatRangeText(wrap, minVal, maxVal) {
     const type = wrap.dataset.rangeType;
-    if (type === "year") {
-      return minVal === maxVal ? `${minVal}` : `${minVal}–${maxVal}`;
-    }
+    if (type === "year") return minVal === maxVal ? `${minVal}` : `${minVal}–${maxVal}`;
     if (type === "date") {
       const a = formatShortDate(minVal);
       const b = formatShortDate(maxVal);
       return a === b ? a : `${a}–${b}`;
     }
     if (type === "quality") {
-      const a = QUALITY_STEPS[minVal]?.label || "Any";
+      const a = QUALITY_STEPS[minVal]?.label || "-";
       const b = QUALITY_STEPS[maxVal]?.label || "4K";
       return minVal === maxVal ? a : `${a}–${b}`;
     }
     if (type === "rating") {
-      const a = minVal < 0 ? "—" : Number(minVal).toFixed(1);
-      const b = maxVal < 0 ? "—" : Number(maxVal).toFixed(1);
+      const a = formatRatingBound(minVal);
+      const b = formatRatingBound(maxVal);
       return a === b ? a : `${a}–${b}`;
     }
     return "";
@@ -365,13 +378,8 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       const span = Math.max(1, maxBound - minBound);
       const midPct = ((minVal + maxVal) / 2 - minBound) / span;
-      if (midPct > 0.5) {
-        minEl.style.zIndex = "4";
-        maxEl.style.zIndex = "3";
-      } else {
-        maxEl.style.zIndex = "4";
-        minEl.style.zIndex = "3";
-      }
+      minEl.style.zIndex = midPct > 0.5 ? "4" : "3";
+      maxEl.style.zIndex = midPct > 0.5 ? "3" : "4";
     }
 
     if (fillEl) {
@@ -381,35 +389,47 @@ document.addEventListener("DOMContentLoaded", () => {
       fillEl.style.left = `calc(7px + ${leftPct}% * 0.84)`;
       fillEl.style.width = `calc(${Math.max(0, rightPct - leftPct)}% * 0.84)`;
     }
-
-    if (readout) {
-      readout.textContent = formatRangeText(wrap, minVal, maxVal);
-    }
+    if (readout) readout.textContent = formatRangeText(wrap, minVal, maxVal);
   }
 
   function setAdjusting(wrap, adjusting) {
     wrap.classList.toggle("is-adjusting", adjusting);
-    if (adjusting) {
-      syncSliderVisuals(wrap, null);
-    }
+    if (adjusting) syncSliderVisuals(wrap, null);
   }
 
   function isRangeFilterActive(wrap) {
     const minEl = wrap.querySelector(".range-min");
     const maxEl = wrap.querySelector(".range-max");
     if (!minEl || !maxEl) return false;
-    return (
-      Number(minEl.value) > Number(minEl.min) ||
-      Number(maxEl.value) < Number(maxEl.max)
-    );
+    return Number(minEl.value) > Number(minEl.min) || Number(maxEl.value) < Number(maxEl.max);
   }
 
-  function applyFilters() {
+  function renderPage(filteredRows) {
+    const total = filteredRows.length;
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (currentPage >= totalPages) currentPage = totalPages - 1;
+    if (currentPage < 0) currentPage = 0;
+
+    const start = total === 0 ? 0 : currentPage * PAGE_SIZE;
+    const end = total === 0 ? 0 : Math.min(total, start + PAGE_SIZE);
+    const pageSet = new Set(filteredRows.slice(start, end));
+
+    Array.from(tbody.rows).forEach((row) => {
+      row.style.display = pageSet.has(row) ? "" : "none";
+    });
+
+    if (summaryEl) {
+      summaryEl.textContent = `${start}-${end} of ${total}`;
+    }
+    if (prevBtn) prevBtn.disabled = total === 0 || currentPage <= 0;
+    if (nextBtn) nextBtn.disabled = total === 0 || currentPage >= totalPages - 1;
+  }
+
+  function applyFilters(resetPage = false) {
+    if (resetPage) currentPage = 0;
+
     const activeText = inputs
-      .map((input) => ({
-        colIdx: Number(input.dataset.col),
-        query: input.value.trim().toLowerCase()
-      }))
+      .map((input) => ({ colIdx: Number(input.dataset.col), query: input.value.trim().toLowerCase() }))
       .filter((f) => f.query.length > 0);
 
     const activeRanges = rangeWraps
@@ -421,11 +441,10 @@ document.addEventListener("DOMContentLoaded", () => {
         maxEl: wrap.querySelector(".range-max")
       }));
 
-    Array.from(tbody.rows).forEach((row) => {
-      const matchesText = activeText.every((f) => {
-        const cellText = (row.cells[f.colIdx]?.textContent || "").toLowerCase();
-        return cellText.includes(f.query);
-      });
+    const matched = Array.from(tbody.rows).filter((row) => {
+      const matchesText = activeText.every((f) =>
+        (row.cells[f.colIdx]?.textContent || "").toLowerCase().includes(f.query)
+      );
 
       const matchesRanges = activeRanges.every((r) => {
         const cell = row.cells[r.colIdx];
@@ -435,31 +454,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (r.type === "year") {
           const val = Number(cellText);
-          if (!cellText || Number.isNaN(val)) return false;
-          return val >= minVal && val <= maxVal;
+          return Boolean(cellText) && !Number.isNaN(val) && val >= minVal && val <= maxVal;
         }
         if (r.type === "date") {
           const val = parseDateAdded(cellText);
-          if (Number.isNaN(val)) return false;
-          return val >= minVal && val <= maxVal;
+          return !Number.isNaN(val) && val >= minVal && val <= maxVal;
         }
         if (r.type === "quality") {
           const score = getQualityScore(cellText);
-          const minScore = QUALITY_STEPS[minVal]?.score ?? 0;
+          const minScore = QUALITY_STEPS[minVal]?.score ?? -2;
           const maxScore = QUALITY_STEPS[maxVal]?.score ?? 2160;
-          if (score < 0) return false;
+          if (maxScore === -1) return cellText === "-" || cellText === "?";
           return score >= minScore && score <= maxScore;
         }
         if (r.type === "rating") {
           const score = Number(cell?.dataset.sortValue ?? -1);
+          if (maxVal < -0.5) return cellText === "-" || cellText === "?";
           if (score < 0) return minVal < 0;
           return score >= minVal && score <= maxVal;
         }
         return true;
       });
 
-      row.style.display = matchesText && matchesRanges ? "" : "none";
+      return matchesText && matchesRanges;
     });
+
+    renderPage(matched);
   }
 
   function shuffleRows() {
@@ -469,49 +489,40 @@ document.addEventListener("DOMContentLoaded", () => {
       [rows[i], rows[j]] = [rows[j], rows[i]];
     }
     rows.forEach((row) => tbody.appendChild(row));
-    applyFilters();
+    currentPage = 0;
+    applyFilters(false);
   }
 
-  inputs.forEach((input) => {
-    input.addEventListener("input", applyFilters);
-  });
+  if (prevBtn) {
+    prevBtn.addEventListener("click", () => {
+      if (currentPage > 0) {
+        currentPage -= 1;
+        applyFilters(false);
+      }
+    });
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener("click", () => {
+      currentPage += 1;
+      applyFilters(false);
+    });
+  }
+
+  inputs.forEach((input) => input.addEventListener("input", () => applyFilters(true)));
 
   rangeWraps.forEach((wrap) => {
     const minEl = wrap.querySelector(".range-min");
     const maxEl = wrap.querySelector(".range-max");
     syncSliderVisuals(wrap, null);
 
-    [
-      { el: minEl, side: "min" },
-      { el: maxEl, side: "max" }
-    ].forEach(({ el, side }) => {
+    [{ el: minEl, side: "min" }, { el: maxEl, side: "max" }].forEach(({ el, side }) => {
       if (!el) return;
-      el.addEventListener("pointerdown", () => {
-        syncSliderVisuals(wrap, side);
-        setAdjusting(wrap, true);
-      });
-      el.addEventListener("mousedown", () => {
-        syncSliderVisuals(wrap, side);
-        setAdjusting(wrap, true);
-      });
-      el.addEventListener("touchstart", () => {
-        syncSliderVisuals(wrap, side);
-        setAdjusting(wrap, true);
-      }, { passive: true });
-      el.addEventListener("input", () => {
-        syncSliderVisuals(wrap, side);
-        setAdjusting(wrap, true);
-      });
-      el.addEventListener("change", () => {
-        syncSliderVisuals(wrap, side);
-        setAdjusting(wrap, false);
-        applyFilters();
-      });
-      el.addEventListener("keyup", () => {
-        syncSliderVisuals(wrap, side);
-        setAdjusting(wrap, false);
-        applyFilters();
-      });
+      el.addEventListener("pointerdown", () => { syncSliderVisuals(wrap, side); setAdjusting(wrap, true); });
+      el.addEventListener("mousedown", () => { syncSliderVisuals(wrap, side); setAdjusting(wrap, true); });
+      el.addEventListener("touchstart", () => { syncSliderVisuals(wrap, side); setAdjusting(wrap, true); }, { passive: true });
+      el.addEventListener("input", () => { syncSliderVisuals(wrap, side); setAdjusting(wrap, true); });
+      el.addEventListener("change", () => { syncSliderVisuals(wrap, side); setAdjusting(wrap, false); applyFilters(true); });
+      el.addEventListener("keyup", () => { syncSliderVisuals(wrap, side); setAdjusting(wrap, false); applyFilters(true); });
     });
   });
 
@@ -523,20 +534,15 @@ document.addEventListener("DOMContentLoaded", () => {
         anyChanged = true;
       }
     });
-    if (anyChanged) {
-      applyFilters();
-    }
+    if (anyChanged) applyFilters(true);
   };
-
   window.addEventListener("pointerup", finishAllAdjustments);
   window.addEventListener("mouseup", finishAllAdjustments);
   window.addEventListener("touchend", finishAllAdjustments);
 
   if (resetBtn) {
     resetBtn.addEventListener("click", () => {
-      inputs.forEach((input) => {
-        input.value = "";
-      });
+      inputs.forEach((input) => { input.value = ""; });
       rangeWraps.forEach((wrap) => {
         const minEl = wrap.querySelector(".range-min");
         const maxEl = wrap.querySelector(".range-max");
@@ -545,13 +551,10 @@ document.addEventListener("DOMContentLoaded", () => {
         setAdjusting(wrap, false);
         syncSliderVisuals(wrap, null);
       });
-      applyFilters();
+      applyFilters(true);
     });
   }
-
-  if (randomizeBtn) {
-    randomizeBtn.addEventListener("click", shuffleRows);
-  }
+  if (randomizeBtn) randomizeBtn.addEventListener("click", shuffleRows);
 
   let sortDir = 1;
   let lastCol = null;
@@ -570,50 +573,34 @@ document.addEventListener("DOMContentLoaded", () => {
     const rows = Array.from(tbody.rows);
     rows.sort((a, b) => {
       if (sortType === "slug") {
-        const aSlug = (a.dataset.slug || "").trim();
-        const bSlug = (b.dataset.slug || "").trim();
-        return aSlug.localeCompare(bSlug, undefined, { numeric: true }) * sortDir;
+        return (a.dataset.slug || "").trim().localeCompare((b.dataset.slug || "").trim(), undefined, { numeric: true }) * sortDir;
       }
-
       const aCell = a.cells[colIdx];
       const bCell = b.cells[colIdx];
       const aVal = (aCell?.dataset.sortValue ?? aCell?.textContent ?? "").trim();
       const bVal = (bCell?.dataset.sortValue ?? bCell?.textContent ?? "").trim();
-
-      if (sortType === "quality") {
-        return (getQualityScore(aVal) - getQualityScore(bVal)) * sortDir;
-      }
-      if (sortType === "number") {
-        return (Number(aVal) - Number(bVal)) * sortDir;
-      }
-
+      if (sortType === "quality") return (getQualityScore(aVal) - getQualityScore(bVal)) * sortDir;
+      if (sortType === "number") return (Number(aVal) - Number(bVal)) * sortDir;
       return aVal.localeCompare(bVal, undefined, { numeric: true }) * sortDir;
     });
     rows.forEach((row) => tbody.appendChild(row));
-    applyFilters();
+    applyFilters(true);
   }
 
   sortButtons.forEach((btn) => {
-    const colIdx = Number(btn.dataset.col);
-    const sortType = btn.dataset.sortType;
-    const defaultDir = Number(btn.dataset.defaultDir || 1);
-    btn.addEventListener("click", () => sortByColumn(colIdx, sortType, null, defaultDir));
+    btn.addEventListener("click", () =>
+      sortByColumn(Number(btn.dataset.col), btn.dataset.sortType, null, Number(btn.dataset.defaultDir || 1))
+    );
   });
-
   headerLabels.forEach((th) => {
-    const colIdx = Number(th.dataset.col);
-    const sortType = th.dataset.sortType;
-    const defaultDir = Number(th.dataset.defaultDir || 1);
-    th.addEventListener("click", () => sortByColumn(colIdx, sortType, null, defaultDir));
+    th.addEventListener("click", () =>
+      sortByColumn(Number(th.dataset.col), th.dataset.sortType, null, Number(th.dataset.defaultDir || 1))
+    );
   });
 
   function saveListState() {
     const filterValues = {};
-    inputs.forEach((input) => {
-      if (input.value) {
-        filterValues[input.dataset.col] = input.value;
-      }
-    });
+    inputs.forEach((input) => { if (input.value) filterValues[input.dataset.col] = input.value; });
     const rangeValues = {};
     rangeWraps.forEach((wrap) => {
       if (isRangeFilterActive(wrap)) {
@@ -630,45 +617,28 @@ document.addEventListener("DOMContentLoaded", () => {
       .filter(Boolean);
     sessionStorage.setItem(
       "wrListState",
-      JSON.stringify({ filterValues, rangeValues, rowOrder, visibleSlugs })
+      JSON.stringify({ filterValues, rangeValues, rowOrder, visibleSlugs, currentPage })
     );
   }
 
-  tbody.addEventListener("click", (e) => {
-    if (e.target.closest("a[href^='./']")) {
-      saveListState();
-    }
-  });
-
-  if (submitLink) {
-    submitLink.addEventListener("click", () => {
-      saveListState();
-    });
-  }
+  tbody.addEventListener("click", (e) => { if (e.target.closest("a[href^='./']")) saveListState(); });
+  if (submitLink) submitLink.addEventListener("click", saveListState);
+  if (contactLink) contactLink.addEventListener("click", saveListState);
 
   function restoreListState() {
     const shouldRestore = sessionStorage.getItem("wrRestoreList") === "1";
     sessionStorage.removeItem("wrRestoreList");
     if (!shouldRestore) return false;
-
     const raw = sessionStorage.getItem("wrListState");
     if (!raw) return false;
-
     try {
-      const { filterValues, rangeValues, rowOrder } = JSON.parse(raw);
+      const { filterValues, rangeValues, rowOrder, currentPage: savedPage } = JSON.parse(raw);
       if (Array.isArray(rowOrder) && rowOrder.length > 0) {
-        const rowMap = new Map(
-          Array.from(tbody.rows).map((row) => [row.dataset.slug || "", row])
-        );
-        rowOrder.forEach((slug) => {
-          const row = rowMap.get(slug);
-          if (row) tbody.appendChild(row);
-        });
+        const rowMap = new Map(Array.from(tbody.rows).map((row) => [row.dataset.slug || "", row]));
+        rowOrder.forEach((slug) => { const row = rowMap.get(slug); if (row) tbody.appendChild(row); });
       }
       if (filterValues && typeof filterValues === "object") {
-        inputs.forEach((input) => {
-          input.value = filterValues[input.dataset.col] || "";
-        });
+        inputs.forEach((input) => { input.value = filterValues[input.dataset.col] || ""; });
       }
       if (rangeValues && typeof rangeValues === "object") {
         rangeWraps.forEach((wrap) => {
@@ -686,7 +656,8 @@ document.addEventListener("DOMContentLoaded", () => {
           syncSliderVisuals(wrap, null);
         });
       }
-      applyFilters();
+      currentPage = Number.isInteger(savedPage) && savedPage >= 0 ? savedPage : 0;
+      applyFilters(false);
       return true;
     } catch (_) {
       return false;
@@ -722,20 +693,13 @@ document.addEventListener("DOMContentLoaded", () => {
           cell.dataset.sortValue = "-1";
         }
       });
-      applyFilters();
+      applyFilters(false);
     } catch (_) {}
   }
 
-  if (!restoreListState()) {
-    shuffleRows();
-  }
-
+  if (!restoreListState()) shuffleRows();
   loadRatings();
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) {
-      loadRatings();
-    }
-  });
+  window.addEventListener("pageshow", (event) => { if (event.persisted) loadRatings(); });
 });
 </script>
 {% else %}
