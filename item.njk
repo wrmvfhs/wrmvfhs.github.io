@@ -10,19 +10,6 @@ permalink: "/{{ item.slug }}/"
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-{% set state_abbr_map = {
-  "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR", "california": "CA",
-  "colorado": "CO", "connecticut": "CT", "delaware": "DE", "florida": "FL", "georgia": "GA",
-  "hawaii": "HI", "idaho": "ID", "illinois": "IL", "indiana": "IN", "iowa": "IA",
-  "kansas": "KS", "kentucky": "KY", "louisiana": "LA", "maine": "ME", "maryland": "MD",
-  "massachusetts": "MA", "michigan": "MI", "minnesota": "MN", "mississippi": "MS", "missouri": "MO",
-  "montana": "MT", "nebraska": "NE", "nevada": "NV", "new hampshire": "NH", "new jersey": "NJ",
-  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", "ohio": "OH",
-  "oklahoma": "OK", "oregon": "OR", "pennsylvania": "PA", "rhode island": "RI", "south carolina": "SC",
-  "south dakota": "SD", "tennessee": "TN", "texas": "TX", "utah": "UT", "vermont": "VT",
-  "virginia": "VA", "washington": "WA", "west virginia": "WV", "wisconsin": "WI", "wyoming": "WY",
-  "district of columbia": "DC"
-} %}
 {% set yt_id = "" %}
 {% set start_sec = "" %}
 {% if item.Video and "v=" in item.Video %}
@@ -40,39 +27,21 @@ permalink: "/{{ item.slug }}/"
     {% set start_sec = after_t.split("&")[0] %}
   {% endif %}
 {% endif %}
+
 {% set raw_title = (item["Video Title"] or "") | trim %}
 {% set clean_title = "" if raw_title in ["", "- YouTube"] else raw_title %}
-{% set video_link_label = clean_title if clean_title else item.Video %}
+{% set base_title = clean_title if clean_title else (item.Video or "Match") %}
+
+{% set sec_num = (start_sec | int) if start_sec else 0 %}
+{% set hh = (sec_num // 3600) %}
+{% set mm = ((sec_num % 3600) // 60) %}
+{% set ss = (sec_num % 60) %}
+{% set hh_str = ("0" + hh) if hh < 10 else ("" + hh) %}
+{% set mm_str = ("0" + mm) if mm < 10 else ("" + mm) %}
+{% set ss_str = ("0" + ss) if ss < 10 else ("" + ss) %}
+{% set ts_label = (hh_str + ":" + mm_str + ":" + ss_str) if sec_num > 0 else "" %}
+{% set page_title = (ts_label + " " + base_title) if ts_label else base_title %}
 {% set video_quality = (item.Quality or "") | trim %}
-
-{% set school = (item["School/Team"] or "") | trim %}
-{% set state_full = (item["State"] or "") | trim %}
-{% set state_lower = state_full | lower %}
-{% set state = state_abbr_map[state_lower] if state_abbr_map[state_lower] else state_full %}
-{% set result = (item["Win / Loss"] or "") | trim %}
-{% set pin_raw = (item["Pin?"] or "") | trim | lower %}
-{% set pin_text = "Pin" if pin_raw == "y" else "" %}
-{% set year = (item["Year"] or "") | trim %}
-
-{% set left_part = school %}
-{% if state %}
-  {% set left_part = (left_part + ", " + state) if left_part else state %}
-{% endif %}
-{% set right_parts = [] %}
-{% if result %}{% set right_parts = (right_parts.push(result), right_parts) %}{% endif %}
-{% if pin_text %}{% set right_parts = (right_parts.push(pin_text), right_parts) %}{% endif %}
-{% if year %}{% set right_parts = (right_parts.push("(" + year + ")"), right_parts) %}{% endif %}
-{% set right_part = right_parts | join(" ") %}
-
-{% if left_part and right_part %}
-  {% set page_title = left_part + " - " + right_part %}
-{% elseif left_part %}
-  {% set page_title = left_part %}
-{% elseif right_part %}
-  {% set page_title = right_part %}
-{% else %}
-  {% set page_title = "Match" %}
-{% endif %}
 <title>{{ page_title }}</title>
 <link rel="stylesheet" href="../style.css">
 </head>
@@ -80,15 +49,17 @@ permalink: "/{{ item.slug }}/"
 <div class="notice-banner" role="note">Some timestamps aren't recognized by the embedded player. Click the YouTube link to view at the correct timestamp.</div>
 <div class="toolbar item-toolbar">
   <a id="back-to-list" href="../">← Back to list</a>
-  <a id="next-video" href="#">Next video →</a>
+  <div class="item-nav-links">
+    <a id="prev-video" href="#">← Previous video</a>
+    <a id="next-video" href="#">Next video →</a>
+  </div>
 </div>
 <h1 class="page-heading">{{ page_title }}</h1>
 
 {% if yt_id %}
-  {% set embed_src = "https://www.youtube.com/embed/" + yt_id %}
-  {% set embed_src = embed_src + "?enablejsapi=1&controls=1" %}
-  {% if start_sec and (start_sec | int) > 0 %}
-    {% set embed_src = embed_src + "&start=" + (start_sec | int) %}
+  {% set embed_src = "https://www.youtube.com/embed/" + yt_id + "?enablejsapi=1&controls=1" %}
+  {% if sec_num > 0 %}
+    {% set embed_src = embed_src + "&start=" + sec_num %}
   {% endif %}
   <div class="player-wrap" id="player-wrap">
     <iframe
@@ -113,6 +84,45 @@ permalink: "/{{ item.slug }}/"
   </span>
   <span class="rating-summary" id="rating-status"></span>
   <span class="suggestion-widget" id="suggestion-widget" data-slug="{{ item.slug }}" data-title="{{ page_title }}">
+    <span class="duplicate-report-wrap" id="duplicate-report-wrap">
+      <input type="text" id="duplicate-url-input" class="duplicate-url-input" placeholder="Video URL" aria-label="Duplicate Video URL" hidden>
+      <button type="button" class="suggestion-action duplicate-btn" id="duplicate-report-btn">Report Duplicate</button>
+    </span>
+
+    <button type="button" class="suggestion-action" id="toggle-sensitive-btn" aria-pressed="false" aria-label="Hide Win/Loss, Pin?, and Last Period" title="Toggle Win/Loss, Pin?, and Last Period">
+      <svg class="ui-icon" id="eye-icon-open" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M1.5 12s3.8-7 10.5-7 10.5 7 10.5 7-3.8 7-10.5 7S1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      </svg>
+      <svg class="ui-icon" id="eye-icon-closed" viewBox="0 0 24 24" aria-hidden="true" hidden>
+        <path d="M3 3l18 18M10.6 10.6A3 3 0 0 0 13.4 13.4M6.4 6.6C3.8 8.6 1.5 12 1.5 12s3.8 7 10.5 7c2.4 0 4.5-.8 6.2-2M9.9 5.2A10.6 10.6 0 0 1 12 5c6.7 0 10.5 7 10.5 7a18.5 18.5 0 0 1-2.5 3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </button>
+
+    <div class="shortcuts-popover-wrap">
+      <button type="button" class="suggestion-action" id="shortcuts-btn" aria-label="Keyboard shortcuts">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M6 9h2M10 9h2M14 9h2M18 9h0M6 12h2M10 12h2M14 12h2M7 15.5h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <div class="shortcuts-popover" role="tooltip">
+        <strong>Keyboard Shortcuts</strong>
+        <ul>
+          <li><span>Space / K</span><span>Play / Pause</span></li>
+          <li><span>J / L</span><span>Rewind / Fast-forward 10s</span></li>
+          <li><span>← / →</span><span>Seek 2.5s</span></li>
+          <li><span>↑ / ↓</span><span>Volume ±10%</span></li>
+          <li><span>M</span><span>Mute / Unmute</span></li>
+          <li><span>F</span><span>Fullscreen</span></li>
+          <li><span>Shift + &lt; / &gt;</span><span>Playback speed</span></li>
+          <li><span>Shift + ?</span><span>Max speed toggle</span></li>
+          <li><span>Shift + N</span><span>Next video</span></li>
+          <li><span>Shift + P</span><span>Previous video</span></li>
+        </ul>
+      </div>
+    </div>
+
     <button type="button" class="suggestion-action" id="suggestion-submit" aria-label="Suggest changes">
       <svg class="pencil-icon" viewBox="0 0 24 24" aria-hidden="true">
         <path class="pencil-body" d="M9 4h6v14H9z"/>
@@ -129,42 +139,28 @@ permalink: "/{{ item.slug }}/"
 
 {% set has_quality_col = false %}
 {% for key, value in item %}
-  {% if key == "Quality" %}
-    {% set has_quality_col = true %}
-  {% endif %}
+  {% if key == "Quality" %}{% set has_quality_col = true %}{% endif %}
 {% endfor %}
 
 <div class="table-wrap">
   <table id="detail-table">
     <tbody>
       {% for key, value in item %}
-        {% if key != "slug" and key != "Video Title" and key != "Count" %}
-          {% set display_key = key %}
-          {% if key == "Last Round" %}
-            {% set display_key = "Last Period" %}
-          {% elseif key == "Video" %}
-            {% set display_key = "YouTube Link" %}
-          {% endif %}
-          {% if key == "Video" %}
-            <tr>
-              <th>{{ display_key }}</th>
+        {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
+          {% set display_key = "Last Period" if key == "Last Round" else ("YouTube Link" if key == "Video" else key) %}
+          {% set is_sensitive = key in ["Win / Loss", "Pin?", "Last Round", "Last Period"] %}
+          <tr{% if is_sensitive %} data-sensitive-row="1"{% endif %}>
+            <th>{{ display_key }}</th>
+            {% if key == "Video" %}
               <td class="col-video" data-suggest-field="{{ key }}" data-suggest-value="{{ value }}">
-                {% if value %}
-                  <a href="{{ value }}" target="_blank" rel="noopener">{{ video_link_label }}</a>
-                {% endif %}
+                {% if value %}<a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>{% endif %}
               </td>
-            </tr>
-          {% elseif key == "Quality" %}
-            <tr>
-              <th>{{ display_key }}</th>
+            {% elseif key == "Quality" %}
               <td data-suggest-field="{{ key }}" data-suggest-value="{{ video_quality }}">{{ video_quality }}</td>
-            </tr>
-          {% else %}
-            <tr>
-              <th>{{ display_key }}</th>
+            {% else %}
               <td data-suggest-field="{{ key }}" data-suggest-value="{{ value }}">{{ value }}</td>
-            </tr>
-          {% endif %}
+            {% endif %}
+          </tr>
         {% endif %}
       {% endfor %}
       {% if not has_quality_col and video_quality %}
@@ -178,30 +174,134 @@ permalink: "/{{ item.slug }}/"
 </div>
 
 <script>
+function extractYouTubeId(rawUrl) {
+  const text = String(rawUrl || "").trim();
+  if (!text) return "";
+  try {
+    const u = new URL(text);
+    const host = u.hostname.toLowerCase();
+    if (host.includes("youtu.be")) return u.pathname.replace(/^\/+/, "").split("/")[0] || "";
+    if (u.searchParams.get("v")) return u.searchParams.get("v").trim();
+    const parts = u.pathname.split("/").filter(Boolean);
+    const idx = parts.findIndex((p) => p === "shorts" || p === "embed" || p === "live");
+    if (idx !== -1 && parts[idx + 1]) return parts[idx + 1];
+  } catch (_) {}
+  const m = text.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{6,})/);
+  return m ? m[1] : "";
+}
+
+function parseTimestampSeconds(rawUrl) {
+  const text = String(rawUrl || "").trim();
+  if (!text) return null;
+  let tParam = "";
+  try {
+    const u = new URL(text);
+    tParam = u.searchParams.get("t") || u.searchParams.get("start") || "";
+  } catch (_) {
+    const m = text.match(/[?&](?:t|start)=([0-9hms]+)/i);
+    if (m) tParam = m[1];
+  }
+  if (!tParam) return null;
+  if (/^\d+$/.test(tParam)) return Number(tParam);
+  let total = 0;
+  const h = tParam.match(/(\d+)h/i);
+  const m = tParam.match(/(\d+)m/i);
+  const s = tParam.match(/(\d+)s/i);
+  if (h) total += Number(h[1]) * 3600;
+  if (m) total += Number(m[1]) * 60;
+  if (s) total += Number(s[1]);
+  return total > 0 ? total : 0;
+}
+
+function parseCsvLine(line) {
+  const out = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (ch === "," && !inQuotes) {
+      out.push(cur); cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+async function loadDatabaseEntries() {
+  try {
+    const res = await fetch("../wr.csv", { cache: "no-store" });
+    if (!res.ok) return [];
+    const text = await res.text();
+    const lines = text.split(/\r?\n/).filter(Boolean);
+    if (lines.length < 2) return [];
+    const headers = parseCsvLine(lines[0]);
+    const videoIdx = headers.indexOf("Video");
+    if (videoIdx === -1) return [];
+    return lines.slice(1).map((line) => {
+      const cols = parseCsvLine(line);
+      const url = (cols[videoIdx] || "").trim();
+      return { id: extractYouTubeId(url), sec: parseTimestampSeconds(url) };
+    }).filter((e) => e.id);
+  } catch (_) {
+    return [];
+  }
+}
+
+function findDuplicateEntry(entries, candidateUrl, ignoreId = "") {
+  const id = extractYouTubeId(candidateUrl);
+  if (!id) return null;
+  const sec = parseTimestampSeconds(candidateUrl);
+  return entries.find((entry) => {
+    if (entry.id !== id) return false;
+    if (ignoreId && entry.id === ignoreId && entry.sec === null) return false;
+    if (entry.sec === null || sec === null) return true;
+    return Math.abs(entry.sec - sec) <= 30;
+  }) || null;
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   const currentSlug = {{ item.slug | dump | safe }};
+  const currentUrl = {{ (item.Video or "") | dump | safe }};
+  const currentYtId = extractYouTubeId(currentUrl);
+  const dbEntries = await loadDatabaseEntries();
+
   const allSlugs = [
     {%- for row in wr -%}
       {%- if row.slug and row.slug != item.slug -%}{{ row.slug | dump | safe }},{%- endif -%}
     {%- endfor -%}
   ];
 
+  const prevLink = document.getElementById("prev-video");
   const nextLink = document.getElementById("next-video");
+  let visibleSlugs = [];
+  try {
+    const raw = sessionStorage.getItem("wrListState");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.visibleSlugs)) visibleSlugs = parsed.visibleSlugs;
+    }
+  } catch (_) {}
+
+  if (prevLink) {
+    const idx = visibleSlugs.indexOf(currentSlug);
+    if (idx > 0) {
+      prevLink.href = `../${visibleSlugs[idx - 1]}/`;
+    } else {
+      prevLink.setAttribute("aria-disabled", "true");
+      prevLink.classList.add("is-disabled");
+      prevLink.addEventListener("click", (e) => e.preventDefault());
+    }
+  }
+
   if (nextLink) {
     let nextSlug = null;
-    try {
-      const raw = sessionStorage.getItem("wrListState");
-      if (raw) {
-        const { visibleSlugs } = JSON.parse(raw);
-        if (Array.isArray(visibleSlugs) && visibleSlugs.length > 0) {
-          const idx = visibleSlugs.indexOf(currentSlug);
-          if (idx !== -1 && idx + 1 < visibleSlugs.length) {
-            nextSlug = visibleSlugs[idx + 1];
-          }
-        }
-      }
-    } catch (_) {}
-
+    const idx = visibleSlugs.indexOf(currentSlug);
+    if (idx !== -1 && idx + 1 < visibleSlugs.length) {
+      nextSlug = visibleSlugs[idx + 1];
+    }
     if (nextSlug) {
       nextLink.textContent = "Next video →";
       nextLink.href = `../${nextSlug}/`;
@@ -216,25 +316,45 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const backLink = document.getElementById("back-to-list");
   if (backLink) {
-    backLink.addEventListener("click", () => {
-      sessionStorage.setItem("wrRestoreList", "1");
+    backLink.addEventListener("click", () => sessionStorage.setItem("wrRestoreList", "1"));
+  }
+
+  const sensitiveStorageKey = "wrHideSensitiveFields";
+  const toggleSensitiveBtn = document.getElementById("toggle-sensitive-btn");
+  const eyeOpen = document.getElementById("eye-icon-open");
+  const eyeClosed = document.getElementById("eye-icon-closed");
+  const sensitiveRows = Array.from(document.querySelectorAll("#detail-table [data-sensitive-row='1']"));
+
+  function applySensitiveState(hidden) {
+    sensitiveRows.forEach((row) => row.classList.toggle("is-redacted", hidden));
+    if (toggleSensitiveBtn) toggleSensitiveBtn.setAttribute("aria-pressed", hidden ? "true" : "false");
+    if (eyeOpen) eyeOpen.hidden = hidden;
+    if (eyeClosed) eyeClosed.hidden = !hidden;
+  }
+
+  let sensitiveHidden = sessionStorage.getItem(sensitiveStorageKey) === "1";
+  applySensitiveState(sensitiveHidden);
+  if (toggleSensitiveBtn) {
+    toggleSensitiveBtn.addEventListener("click", () => {
+      sensitiveHidden = !sensitiveHidden;
+      sessionStorage.setItem(sensitiveStorageKey, sensitiveHidden ? "1" : "0");
+      applySensitiveState(sensitiveHidden);
     });
   }
 
   const iframe = document.getElementById("youtube-player");
+  let player = null;
+  let playerReady = false;
+  const playbackRateStorageKey = "wrPlaybackRate";
+  const previousPlaybackRateStorageKey = "wrPreviousPlaybackRate";
+
   if (iframe) {
     const playerWrap = document.getElementById("player-wrap");
     const controlsStorageKey = "wrHidePlayerControls";
     let controlsHidden = sessionStorage.getItem(controlsStorageKey) === "1";
     playerWrap.classList.toggle("controls-hidden", controlsHidden);
-    const playbackRateStorageKey = "wrPlaybackRate";
-    const previousPlaybackRateStorageKey = "wrPreviousPlaybackRate";
     const savedPlaybackRate = Number(sessionStorage.getItem(playbackRateStorageKey));
-    let previousPlaybackRate = Number(
-      sessionStorage.getItem(previousPlaybackRateStorageKey)
-    );
-    let player;
-    let playerReady = false;
+    let previousPlaybackRate = Number(sessionStorage.getItem(previousPlaybackRateStorageKey));
 
     const playerUrl = new URL(iframe.src);
     playerUrl.searchParams.set("origin", window.location.origin);
@@ -249,20 +369,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             player.mute();
             const rates = player.getAvailablePlaybackRates();
             const fastestRate = rates[rates.length - 1];
-            if (
-              !Number.isFinite(previousPlaybackRate) ||
-              !rates.includes(previousPlaybackRate) ||
-              previousPlaybackRate >= fastestRate
-            ) {
+            if (!Number.isFinite(previousPlaybackRate) || !rates.includes(previousPlaybackRate) || previousPlaybackRate >= fastestRate) {
               const currentRate = player.getPlaybackRate();
-              if (currentRate < fastestRate) {
-                previousPlaybackRate = currentRate;
-              }
+              if (currentRate < fastestRate) previousPlaybackRate = currentRate;
             }
-            if (
-              Number.isFinite(savedPlaybackRate) &&
-              rates.includes(savedPlaybackRate)
-            ) {
+            if (Number.isFinite(savedPlaybackRate) && rates.includes(savedPlaybackRate)) {
               player.setPlaybackRate(savedPlaybackRate);
             }
           },
@@ -270,10 +381,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const rates = player.getAvailablePlaybackRates();
             if (event.data < rates[rates.length - 1]) {
               previousPlaybackRate = event.data;
-              sessionStorage.setItem(
-                previousPlaybackRateStorageKey,
-                String(previousPlaybackRate)
-              );
+              sessionStorage.setItem(previousPlaybackRateStorageKey, String(previousPlaybackRate));
             }
           }
         }
@@ -284,31 +392,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     apiScript.src = "https://www.youtube.com/iframe_api";
     document.head.appendChild(apiScript);
 
-    if (nextLink) {
-      nextLink.addEventListener("click", () => {
-        if (playerReady) {
-          sessionStorage.setItem(playbackRateStorageKey, String(player.getPlaybackRate()));
-          if (Number.isFinite(previousPlaybackRate)) {
-            sessionStorage.setItem(
-              previousPlaybackRateStorageKey,
-              String(previousPlaybackRate)
-            );
-          }
-        }
-      });
-    }
+    const persistRate = () => {
+      if (!playerReady) return;
+      sessionStorage.setItem(playbackRateStorageKey, String(player.getPlaybackRate()));
+      if (Number.isFinite(previousPlaybackRate)) {
+        sessionStorage.setItem(previousPlaybackRateStorageKey, String(previousPlaybackRate));
+      }
+    };
+    if (nextLink) nextLink.addEventListener("click", persistRate);
+    if (prevLink) prevLink.addEventListener("click", persistRate);
 
     document.addEventListener("keydown", (event) => {
       const target = event.target;
       if (
-        event.ctrlKey ||
-        event.altKey ||
-        event.metaKey ||
-        target instanceof Element &&
-          target.closest("input, textarea, select, button, a, [contenteditable='true']")
-      ) {
-        return;
-      }
+        event.ctrlKey || event.altKey || event.metaKey ||
+        (target instanceof Element && target.closest("input, textarea, select, button, a, [contenteditable='true']"))
+      ) return;
 
       const key = event.key.toLowerCase();
       if (event.shiftKey && (event.code === "Slash" || key === "?")) {
@@ -319,29 +418,18 @@ document.addEventListener("DOMContentLoaded", async () => {
           const currentRate = player.getPlaybackRate();
           const fastestRate = rates[rates.length - 1];
           if (currentRate >= fastestRate) {
-            const fallbackRate = rates[0];
-            const restoreRate = rates.includes(previousPlaybackRate) &&
-              previousPlaybackRate < fastestRate
-              ? previousPlaybackRate
-              : fallbackRate;
+            const restoreRate = rates.includes(previousPlaybackRate) && previousPlaybackRate < fastestRate ? previousPlaybackRate : rates[0];
             player.setPlaybackRate(restoreRate);
           } else {
             previousPlaybackRate = currentRate;
-            sessionStorage.setItem(
-              previousPlaybackRateStorageKey,
-              String(previousPlaybackRate)
-            );
+            sessionStorage.setItem(previousPlaybackRateStorageKey, String(previousPlaybackRate));
             player.setPlaybackRate(fastestRate);
           }
         }
         return;
       }
       const speedDirection = event.shiftKey
-        ? key === ">" || event.code === "Period"
-          ? 1
-          : key === "<" || event.code === "Comma"
-            ? -1
-            : 0
+        ? (key === ">" || event.code === "Period" ? 1 : (key === "<" || event.code === "Comma" ? -1 : 0))
         : 0;
       if (speedDirection !== 0) {
         if (!playerReady) return;
@@ -349,17 +437,22 @@ document.addEventListener("DOMContentLoaded", async () => {
         const rates = player.getAvailablePlaybackRates();
         const currentRate = player.getPlaybackRate();
         const nextRate = speedDirection > 0
-          ? rates.find((rate) => rate > currentRate)
-          : rates.slice().reverse().find((rate) => rate < currentRate);
-        if (nextRate !== undefined) {
-          player.setPlaybackRate(nextRate);
-        }
+          ? rates.find((r) => r > currentRate)
+          : rates.slice().reverse().find((r) => r < currentRate);
+        if (nextRate !== undefined) player.setPlaybackRate(nextRate);
         return;
       }
       if (event.shiftKey && key === "n") {
         if (nextLink && nextLink.href && nextLink.getAttribute("href") !== "#") {
           event.preventDefault();
           nextLink.click();
+        }
+        return;
+      }
+      if (event.shiftKey && key === "p") {
+        if (prevLink && prevLink.href && prevLink.getAttribute("href") !== "#" && prevLink.getAttribute("aria-disabled") !== "true") {
+          event.preventDefault();
+          prevLink.click();
         }
         return;
       }
@@ -372,60 +465,33 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (!event.shiftKey && key === "f") {
         event.preventDefault();
-        if (playerReady && player.getPlayerState() !== YT.PlayerState.PLAYING) {
-          player.playVideo();
-        }
-        const fullscreenAction = document.fullscreenElement
-          ? document.exitFullscreen()
-          : playerWrap.requestFullscreen();
-        fullscreenAction.catch((error) => {
-          console.error("Could not toggle video fullscreen:", error);
-        });
+        if (playerReady && player.getPlayerState() !== YT.PlayerState.PLAYING) player.playVideo();
+        const fullscreenAction = document.fullscreenElement ? document.exitFullscreen() : playerWrap.requestFullscreen();
+        fullscreenAction.catch((error) => console.error("Could not toggle video fullscreen:", error));
         return;
       }
       if (event.shiftKey || !playerReady) return;
 
-      if (
-        key === "j" ||
-        key === "l" ||
-        key === "k" ||
-        key === " " ||
-        key === "m" ||
-        key === "arrowleft" ||
-        key === "arrowright" ||
-        key === "arrowup" ||
-        key === "arrowdown"
-      ) {
+      if (["j", "l", "k", " ", "m", "arrowleft", "arrowright", "arrowup", "arrowdown"].includes(key)) {
         event.preventDefault();
         if (key === "arrowleft" || key === "arrowright") {
-          const currentTime = player.getCurrentTime();
-          const duration = player.getDuration();
-          const offset = key === "arrowleft" ? -2.5 : 2.5;
-          const targetTime = Math.max(0, currentTime + offset);
-          player.seekTo(duration > 0 ? Math.min(duration, targetTime) : targetTime, true);
+          const t = Math.max(0, player.getCurrentTime() + (key === "arrowleft" ? -2.5 : 2.5));
+          const d = player.getDuration();
+          player.seekTo(d > 0 ? Math.min(d, t) : t, true);
         } else if (key === "arrowup" || key === "arrowdown") {
-          const currentVolume = player.getVolume();
-          const volumeChange = key === "arrowup" ? 10 : -10;
-          player.setVolume(Math.max(0, Math.min(100, currentVolume + volumeChange)));
-          if (key === "arrowup" && player.isMuted()) {
-            player.unMute();
-          }
+          const v = Math.max(0, Math.min(100, player.getVolume() + (key === "arrowup" ? 10 : -10)));
+          player.setVolume(v);
+          if (key === "arrowup" && player.isMuted()) player.unMute();
         } else if (key === "j" || key === "l") {
-          const currentTime = player.getCurrentTime();
-          const duration = player.getDuration();
-          const offset = key === "j" ? -10 : 10;
-          const targetTime = Math.max(0, currentTime + offset);
-          player.seekTo(duration > 0 ? Math.min(duration, targetTime) : targetTime, true);
+          const t = Math.max(0, player.getCurrentTime() + (key === "j" ? -10 : 10));
+          const d = player.getDuration();
+          player.seekTo(d > 0 ? Math.min(d, t) : t, true);
         } else if (key === "k" || key === " ") {
-          if (player.getPlayerState() === YT.PlayerState.PLAYING) {
-            player.pauseVideo();
-          } else {
-            player.playVideo();
-          }
-        } else if (player.isMuted()) {
-          player.unMute();
+          if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo();
+          else player.playVideo();
         } else {
-          player.mute();
+          if (player.isMuted()) player.unMute();
+          else player.mute();
         }
       }
     });
@@ -438,17 +504,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     const cancelButton = document.getElementById("suggestion-cancel");
     const statusEl = document.getElementById("suggestion-status");
     const honeypot = document.getElementById("suggestion-website");
+    const dupBtn = document.getElementById("duplicate-report-btn");
+    const dupInput = document.getElementById("duplicate-url-input");
     const pencilMarkup = submitButton.innerHTML;
-    const cells = Array.from(
-      document.querySelectorAll("#detail-table [data-suggest-field]")
-    );
+    const cells = Array.from(document.querySelectorAll("#detail-table [data-suggest-field]"));
     const originalMarkup = new Map(cells.map((cell) => [cell, cell.innerHTML]));
     let editing = false;
+    let dupExpanded = false;
+
+    function createSelect(fieldName, label, options, currentVal) {
+      const select = document.createElement("select");
+      select.className = "suggestion-field";
+      select.dataset.field = fieldName;
+      select.setAttribute("aria-label", label);
+      options.forEach((opt) => {
+        const el = document.createElement("option");
+        el.value = opt;
+        el.textContent = opt;
+        if (String(currentVal || "").toUpperCase() === opt) el.selected = true;
+        select.appendChild(el);
+      });
+      return select;
+    }
 
     function closeSuggestionEditor() {
-      cells.forEach((cell) => {
-        cell.innerHTML = originalMarkup.get(cell);
-      });
+      cells.forEach((cell) => { cell.innerHTML = originalMarkup.get(cell); });
       editing = false;
       submitButton.innerHTML = pencilMarkup;
       submitButton.setAttribute("aria-label", "Suggest changes");
@@ -459,11 +539,36 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function openSuggestionEditor() {
       cells.forEach((cell) => {
-        const editor = document.createElement("textarea");
-        editor.className = "suggestion-field";
-        editor.dataset.field = cell.dataset.suggestField;
-        editor.setAttribute("aria-label", cell.parentElement.querySelector("th").textContent.trim());
-        editor.value = cell.dataset.suggestValue || "";
+        const field = cell.dataset.suggestField;
+        const label = cell.parentElement.querySelector("th").textContent.trim();
+        const val = cell.dataset.suggestValue || "";
+        let editor;
+        if (field === "Win / Loss") editor = createSelect(field, label, ["?", "W", "L"], val);
+        else if (field === "Pin?") editor = createSelect(field, label, ["?", "Y", "N"], val);
+        else if (field === "Last Round" || field === "Last Period") editor = createSelect(field, label, ["?", "1", "2", "3", "OT"], val);
+        else if (field === "Year") {
+          editor = document.createElement("input");
+          editor.type = "text";
+          editor.inputMode = "numeric";
+          editor.pattern = "\\d{4}";
+          editor.maxLength = 4;
+          editor.className = "suggestion-field";
+          editor.dataset.field = field;
+          editor.setAttribute("aria-label", label);
+          editor.value = val;
+        } else {
+          editor = document.createElement("textarea");
+          editor.className = "suggestion-field";
+          editor.dataset.field = field;
+          editor.setAttribute("aria-label", label);
+          editor.value = val;
+        }
+        if (field === "Video") {
+          editor.addEventListener("input", () => {
+            const dup = findDuplicateEntry(dbEntries, editor.value, currentYtId);
+            statusEl.textContent = dup ? "Video already in database" : "";
+          });
+        }
         cell.replaceChildren(editor);
       });
       editing = true;
@@ -474,16 +579,30 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     submitButton.addEventListener("click", async () => {
-      if (!editing) {
-        openSuggestionEditor();
-        return;
-      }
+      if (!editing) { openSuggestionEditor(); return; }
 
       const fields = {};
-      cells.forEach((cell) => {
+      let dupConflict = false;
+      for (const cell of cells) {
         const editor = cell.querySelector(".suggestion-field");
-        fields[editor.dataset.field] = editor.value.trim();
-      });
+        const field = editor.dataset.field;
+        const val = editor.value.trim();
+        if (field === "Year" && val && !/^\d{4}$/.test(val)) {
+          statusEl.textContent = "Year must be a numeric value between 0000 and 9999.";
+          editor.focus();
+          return;
+        }
+        if (field === "Video" && findDuplicateEntry(dbEntries, val, currentYtId)) {
+          dupConflict = true;
+        }
+        fields[field] = val;
+      }
+
+      if (dupConflict) {
+        alert("Video already in database");
+        statusEl.textContent = "Video already in database";
+        return;
+      }
 
       submitButton.disabled = true;
       cancelButton.disabled = true;
@@ -492,21 +611,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         const response = await fetch(`${API_BASE}/suggestions`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            slug: suggestionWidget.dataset.slug,
-            title: suggestionWidget.dataset.title,
-            fields,
-            website: honeypot.value
-          })
+          body: JSON.stringify({ slug: suggestionWidget.dataset.slug, title: suggestionWidget.dataset.title, fields, website: honeypot.value })
         });
         const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data.error || "Could not submit suggested changes.");
-        }
+        if (!response.ok) throw new Error(data.error || "Could not submit suggested changes.");
 
-        cells.forEach((cell) => {
-          cell.innerHTML = originalMarkup.get(cell);
-        });
+        cells.forEach((cell) => { cell.innerHTML = originalMarkup.get(cell); });
         editing = false;
         submitButton.textContent = "Changes submitted for review";
         cancelButton.hidden = true;
@@ -524,6 +634,49 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     cancelButton.addEventListener("click", closeSuggestionEditor);
+
+    if (dupBtn && dupInput) {
+      dupBtn.addEventListener("click", async () => {
+        if (!dupExpanded) {
+          dupExpanded = true;
+          dupInput.hidden = false;
+          dupBtn.textContent = "Submit";
+          dupInput.focus();
+          return;
+        }
+        const duplicateUrl = dupInput.value.trim();
+        if (!duplicateUrl) {
+          dupInput.focus();
+          return;
+        }
+        dupBtn.disabled = true;
+        statusEl.textContent = "Submitting...";
+        try {
+          const response = await fetch(`${API_BASE}/duplicates`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              slug: suggestionWidget.dataset.slug,
+              title: suggestionWidget.dataset.title,
+              originalUrl: currentUrl,
+              duplicateUrl,
+              website: honeypot.value
+            })
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Could not report duplicate.");
+          dupInput.value = "";
+          dupInput.hidden = true;
+          dupExpanded = false;
+          dupBtn.textContent = "Report Duplicate";
+          statusEl.textContent = "Duplicate reported for review.";
+        } catch (error) {
+          statusEl.textContent = error.message || "Could not report duplicate.";
+        } finally {
+          dupBtn.disabled = false;
+        }
+      });
+    }
   }
 
   const widget = document.getElementById("rating-widget");
@@ -536,33 +689,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   const storageKey = `wr_voted_${slug}`;
 
   function paintStars(selected) {
-    stars.forEach((btn) => {
-      const val = Number(btn.dataset.rating);
-      btn.classList.toggle("is-active", val <= selected);
-    });
+    stars.forEach((btn) => btn.classList.toggle("is-active", Number(btn.dataset.rating) <= selected));
   }
-
   const savedVote = Number(localStorage.getItem(storageKey) || 0);
-  if (savedVote >= 1 && savedVote <= 5) {
-    paintStars(savedVote);
-  }
+  if (savedVote >= 1 && savedVote <= 5) paintStars(savedVote);
 
   try {
     const res = await fetch(`${API_BASE}/ratings/${encodeURIComponent(slug)}`);
     if (res.ok) {
       const data = await res.json();
-      if (data.count > 0 && data.avg !== null) {
-        summaryEl.textContent = `Rating: ${Number(data.avg).toFixed(1)} (${data.count})`;
-      }
+      if (data.count > 0 && data.avg !== null) summaryEl.textContent = `Rating: ${Number(data.avg).toFixed(1)} (${data.count})`;
     }
   } catch (_) {}
 
   stars.forEach((btn) => {
     btn.addEventListener("mouseenter", () => paintStars(Number(btn.dataset.rating)));
-    btn.addEventListener("mouseleave", () => {
-      const current = Number(localStorage.getItem(storageKey) || 0);
-      paintStars(current);
-    });
+    btn.addEventListener("mouseleave", () => paintStars(Number(localStorage.getItem(storageKey) || 0)));
     btn.addEventListener("click", async () => {
       const rating = Number(btn.dataset.rating);
       statusEl.textContent = "Saving...";
@@ -574,10 +716,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           body: JSON.stringify({ slug, rating })
         });
         const data = await res.json();
-        if (!res.ok) {
-          statusEl.textContent = data.error || "Could not save vote";
-          return;
-        }
+        if (!res.ok) { statusEl.textContent = data.error || "Could not save vote"; return; }
         localStorage.setItem(storageKey, String(rating));
         paintStars(rating);
         summaryEl.textContent = `Rating: ${Number(data.avg).toFixed(1)} (${data.count})`;
