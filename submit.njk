@@ -17,32 +17,38 @@ permalink: "/submit/"
 
 <form class="submission-form" id="video-submission-form">
   <div class="submission-field">
-    <label for="school-team">School/Team</label>
-    <textarea id="school-team" name="School/Team" rows="2"></textarea>
-  </div>
-  <div class="submission-field">
-    <label for="state">State</label>
-    <textarea id="state" name="State" rows="2"></textarea>
-  </div>
-  <div class="submission-field">
     <label for="youtube-link">YouTube Link</label>
     <textarea id="youtube-link" name="Video" rows="2" required></textarea>
   </div>
   <div class="submission-field">
     <label for="win-loss">Win / Loss</label>
-    <textarea id="win-loss" name="Win / Loss" rows="2"></textarea>
+    <select id="win-loss" name="Win / Loss">
+      <option value="?">?</option>
+      <option value="W">W</option>
+      <option value="L">L</option>
+    </select>
   </div>
   <div class="submission-field">
     <label for="pin">Pin?</label>
-    <textarea id="pin" name="Pin?" rows="2"></textarea>
+    <select id="pin" name="Pin?">
+      <option value="?">?</option>
+      <option value="Y">Y</option>
+      <option value="N">N</option>
+    </select>
   </div>
   <div class="submission-field">
     <label for="last-period">Last Period</label>
-    <textarea id="last-period" name="Last Period" rows="2"></textarea>
+    <select id="last-period" name="Last Period">
+      <option value="?">?</option>
+      <option value="1">1</option>
+      <option value="2">2</option>
+      <option value="3">3</option>
+      <option value="OT">OT</option>
+    </select>
   </div>
   <div class="submission-field">
     <label for="year">Year</label>
-    <textarea id="year" name="Year" rows="2"></textarea>
+    <input id="year" name="Year" type="text" inputmode="numeric" pattern="\d{4}" maxlength="4">
   </div>
   <input class="suggestion-honeypot" id="video-submission-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
   <div class="submission-submit-wrap">
@@ -52,26 +58,129 @@ permalink: "/submit/"
 </form>
 
 <script>
-document.addEventListener("DOMContentLoaded", () => {
+function extractYouTubeId(rawUrl) {
+  const text = String(rawUrl || "").trim();
+  if (!text) return "";
+  try {
+    const u = new URL(text);
+    const host = u.hostname.toLowerCase();
+    if (host.includes("youtu.be")) return u.pathname.replace(/^\/+/, "").split("/")[0] || "";
+    if (u.searchParams.get("v")) return u.searchParams.get("v").trim();
+    const parts = u.pathname.split("/").filter(Boolean);
+    const idx = parts.findIndex((p) => p === "shorts" || p === "embed" || p === "live");
+    if (idx !== -1 && parts[idx + 1]) return parts[idx + 1];
+  } catch (_) {}
+  const m = text.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{6,})/);
+  return m ? m[1] : "";
+}
+
+function parseTimestampSeconds(rawUrl) {
+  const text = String(rawUrl || "").trim();
+  if (!text) return null;
+  let tParam = "";
+  try {
+    const u = new URL(text);
+    tParam = u.searchParams.get("t") || u.searchParams.get("start") || "";
+  } catch (_) {
+    const m = text.match(/[?&](?:t|start)=([0-9hms]+)/i);
+    if (m) tParam = m[1];
+  }
+  if (!tParam) return null;
+  if (/^\d+$/.test(tParam)) return Number(tParam);
+  let total = 0;
+  const h = tParam.match(/(\d+)h/i);
+  const m = tParam.match(/(\d+)m/i);
+  const s = tParam.match(/(\d+)s/i);
+  if (h) total += Number(h[1]) * 3600;
+  if (m) total += Number(m[1]) * 60;
+  if (s) total += Number(s[1]);
+  return total > 0 ? total : 0;
+}
+
+function parseCsvLine(line) {
+  const out = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (ch === "," && !inQuotes) {
+      out.push(cur); cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+async function loadDatabaseEntries() {
+  try {
+    const res = await fetch("../wr.csv", { cache: "no-store" });
+    if (!res.ok) return [];
+    const text = await res.text();
+    const lines = text.split(/\r?\n/).filter(Boolean);
+    if (lines.length < 2) return [];
+    const headers = parseCsvLine(lines[0]);
+    const videoIdx = headers.indexOf("Video");
+    if (videoIdx === -1) return [];
+    return lines.slice(1).map((line) => {
+      const cols = parseCsvLine(line);
+      const url = (cols[videoIdx] || "").trim();
+      return { id: extractYouTubeId(url), sec: parseTimestampSeconds(url) };
+    }).filter((e) => e.id);
+  } catch (_) {
+    return [];
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
   const backLink = document.getElementById("back-to-list");
-  if (backLink) {
-    backLink.addEventListener("click", () => {
-      sessionStorage.setItem("wrRestoreList", "1");
-    });
+  if (backLink) backLink.addEventListener("click", () => sessionStorage.setItem("wrRestoreList", "1"));
+
+  const dbEntries = await loadDatabaseEntries();
+  const videoField = document.getElementById("youtube-link");
+  const status = document.getElementById("video-submission-status");
+
+  function findDuplicate(url) {
+    const id = extractYouTubeId(url);
+    if (!id) return null;
+    const sec = parseTimestampSeconds(url);
+    return dbEntries.find((entry) => {
+      if (entry.id !== id) return false;
+      if (entry.sec === null || sec === null) return true;
+      return Math.abs(entry.sec - sec) <= 30;
+    }) || null;
   }
 
-  let resetTimer = null;
+  videoField.addEventListener("input", () => {
+    status.textContent = findDuplicate(videoField.value) ? "Video already in database" : "";
+  });
 
+  let resetTimer = null;
   document.getElementById("video-submission-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
 
+    const yearField = document.getElementById("year");
+    const yearVal = yearField.value.trim();
+    if (yearVal && !/^\d{4}$/.test(yearVal)) {
+      status.textContent = "Year must be a numeric value between 0000 and 9999.";
+      yearField.focus();
+      return;
+    }
+
+    if (findDuplicate(videoField.value)) {
+      alert("Video already in database");
+      status.textContent = "Video already in database";
+      return;
+    }
+
     const submitButton = document.getElementById("video-submission-submit");
-    const status = document.getElementById("video-submission-status");
     const honeypot = document.getElementById("video-submission-website");
     const fields = Object.fromEntries(
-      Array.from(form.querySelectorAll("textarea")).map((field) => [
+      Array.from(form.querySelectorAll("textarea, select, input:not(.suggestion-honeypot)")).map((field) => [
         field.name,
         field.value.trim()
       ])
@@ -91,9 +200,7 @@ document.addEventListener("DOMContentLoaded", () => {
         body: JSON.stringify({ fields, website: honeypot.value })
       });
       const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || "Could not submit the video.");
-      }
+      if (!response.ok) throw new Error(data.error || "Could not submit the video.");
 
       form.reset();
       submitButton.hidden = true;
