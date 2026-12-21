@@ -112,6 +112,7 @@ document.addEventListener("DOMContentLoaded", () => {
     .filter((e) => e.id);
 
   const videoField = document.getElementById("youtube-link");
+  const submitButton = document.getElementById("video-submission-submit");
   const status = document.getElementById("video-submission-status");
 
   function findDuplicate(url) {
@@ -125,8 +126,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }) || null;
   }
 
+  function setDuplicateState(isDup) {
+    status.textContent = isDup ? "Video already in database" : "";
+    status.classList.toggle("is-duplicate-error", isDup);
+    submitButton.disabled = isDup;
+  }
+
   videoField.addEventListener("input", () => {
-    status.textContent = findDuplicate(videoField.value) ? "Video already in database" : "";
+    setDuplicateState(Boolean(findDuplicate(videoField.value)));
   });
 
   let resetTimer = null;
@@ -138,18 +145,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const yearField = document.getElementById("year");
     const yearVal = yearField.value.trim();
     if (yearVal && !/^\d{4}$/.test(yearVal)) {
+      status.classList.remove("is-duplicate-error");
       status.textContent = "Year must be a numeric value between 0000 and 9999.";
       yearField.focus();
       return;
     }
 
     if (findDuplicate(videoField.value)) {
+      setDuplicateState(true);
       alert("Video already in database");
-      status.textContent = "Video already in database";
       return;
     }
 
-    const submitButton = document.getElementById("video-submission-submit");
     const honeypot = document.getElementById("video-submission-website");
     const fields = Object.fromEntries(
       Array.from(form.querySelectorAll("textarea, select, input:not(.suggestion-honeypot)")).map((field) => [
@@ -164,6 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     submitButton.disabled = true;
+    status.classList.remove("is-duplicate-error");
     status.textContent = "Submitting...";
     try {
       const response = await fetch("https://wr-ratings.veryscared1.workers.dev/video-submissions", {
@@ -185,7 +193,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (error) {
       status.textContent = error.message || "Could not submit the video.";
     } finally {
-      submitButton.disabled = false;
+      submitButton.disabled = Boolean(findDuplicate(videoField.value));
     }
   });
 });
