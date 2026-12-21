@@ -58,6 +58,12 @@ permalink: "/submit/"
 </form>
 
 <script>
+const WR_DB_URLS = [
+  {%- for row in wr -%}
+    {%- if row.Video -%}{{ row.Video | dump | safe }},{%- endif -%}
+  {%- endfor -%}
+];
+
 function extractYouTubeId(rawUrl) {
   const text = String(rawUrl || "").trim();
   if (!text) return "";
@@ -97,48 +103,14 @@ function parseTimestampSeconds(rawUrl) {
   return total > 0 ? total : 0;
 }
 
-function parseCsvLine(line) {
-  const out = [];
-  let cur = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
-      else inQuotes = !inQuotes;
-    } else if (ch === "," && !inQuotes) {
-      out.push(cur); cur = "";
-    } else cur += ch;
-  }
-  out.push(cur);
-  return out;
-}
-
-async function loadDatabaseEntries() {
-  try {
-    const res = await fetch("../wr.csv", { cache: "no-store" });
-    if (!res.ok) return [];
-    const text = await res.text();
-    const lines = text.split(/\r?\n/).filter(Boolean);
-    if (lines.length < 2) return [];
-    const headers = parseCsvLine(lines[0]);
-    const videoIdx = headers.indexOf("Video");
-    if (videoIdx === -1) return [];
-    return lines.slice(1).map((line) => {
-      const cols = parseCsvLine(line);
-      const url = (cols[videoIdx] || "").trim();
-      return { id: extractYouTubeId(url), sec: parseTimestampSeconds(url) };
-    }).filter((e) => e.id);
-  } catch (_) {
-    return [];
-  }
-}
-
-document.addEventListener("DOMContentLoaded", async () => {
+document.addEventListener("DOMContentLoaded", () => {
   const backLink = document.getElementById("back-to-list");
   if (backLink) backLink.addEventListener("click", () => sessionStorage.setItem("wrRestoreList", "1"));
 
-  const dbEntries = await loadDatabaseEntries();
+  const dbEntries = WR_DB_URLS
+    .map((url) => ({ id: extractYouTubeId(url), sec: parseTimestampSeconds(url) }))
+    .filter((e) => e.id);
+
   const videoField = document.getElementById("youtube-link");
   const status = document.getElementById("video-submission-status");
 
