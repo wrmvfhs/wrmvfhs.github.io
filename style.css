@@ -37,8 +37,12 @@ button {
   padding: 4px 8px;
   cursor: pointer;
 }
-button:hover {
+button:hover:not(:disabled) {
   background: #2c2c2c;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .toolbar {
   display: flex;
@@ -51,6 +55,16 @@ button:hover {
 .item-toolbar {
   width: 100%;
   max-width: 960px;
+}
+.item-nav-links {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+  text-decoration: none;
 }
 .toolbar-left {
   display: flex;
@@ -67,6 +81,18 @@ button:hover {
   gap: 8px;
   margin-left: auto;
   white-space: nowrap;
+}
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  margin: 6px 0;
+}
+.pagination-top {
+  justify-content: flex-start;
+}
+.pagination-bottom {
+  justify-content: space-between;
+  margin-top: 10px;
 }
 .page-heading {
   margin: 0 0 8px 0;
@@ -114,6 +140,17 @@ button:hover {
   align-items: center;
   gap: 8px;
   margin-left: auto;
+  flex-wrap: wrap;
+}
+.duplicate-report-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.duplicate-url-input {
+  width: 190px;
+  padding: 4px 6px;
+  font-size: 0.85rem;
 }
 .suggestion-action {
   display: inline-flex;
@@ -121,11 +158,55 @@ button:hover {
   justify-content: center;
   min-width: 32px;
   min-height: 32px;
-  padding: 3px;
+  padding: 3px 8px;
   color: #8ab4f8;
+  font-size: 0.85rem;
 }
 .suggestion-action[hidden] {
   display: none;
+}
+.ui-icon {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+.shortcuts-popover-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.shortcuts-popover {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  width: 265px;
+  padding: 10px 12px;
+  background: #1b1b1b;
+  border: 1px solid #555555;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  font-size: 0.82rem;
+  color: #ececec;
+}
+.shortcuts-popover-wrap:hover .shortcuts-popover,
+.shortcuts-popover-wrap:focus-within .shortcuts-popover {
+  display: block;
+}
+.shortcuts-popover ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.shortcuts-popover li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+}
+.shortcuts-popover li span:first-child {
+  color: #8ab4f8;
+  white-space: nowrap;
 }
 .pencil-icon {
   width: 22px;
@@ -135,19 +216,10 @@ button:hover {
   stroke-linejoin: round;
   stroke-width: 0.8;
 }
-.pencil-body {
-  fill: #f4c542;
-}
-.pencil-eraser {
-  fill: #ed7895;
-}
-.pencil-wood {
-  fill: #c58a50;
-}
-.pencil-lead {
-  fill: #34251d;
-  stroke: none;
-}
+.pencil-body { fill: #f4c542; }
+.pencil-eraser { fill: #ed7895; }
+.pencil-wood { fill: #c58a50; }
+.pencil-lead { fill: #34251d; stroke: none; }
 .suggestion-field {
   display: block;
   width: 100%;
@@ -155,6 +227,10 @@ button:hover {
   padding: 4px 6px;
   resize: vertical;
   font: inherit;
+}
+select.suggestion-field,
+input.suggestion-field {
+  min-height: 30px;
 }
 .suggestion-honeypot {
   position: absolute;
@@ -173,13 +249,17 @@ button:hover {
   display: grid;
   gap: 4px;
 }
-.submission-field textarea {
+.submission-field textarea,
+.submission-field select,
+.submission-field input {
   display: block;
   width: 100%;
-  min-height: 2.4em;
-  padding: 4px 6px;
-  resize: vertical;
+  padding: 6px 8px;
   font: inherit;
+}
+.submission-field textarea {
+  min-height: 2.4em;
+  resize: vertical;
 }
 .submission-submit-wrap {
   display: flex;
@@ -255,25 +335,6 @@ button:hover {
   background: #181818;
   cursor: pointer;
   user-select: none;
-}
-#data-table th.col-school,
-#data-table td.col-school {
-  white-space: normal;
-  max-width: 165px;
-  width: 165px;
-}
-.school-clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  line-height: 1.25;
-  max-height: 80px;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-#data-table th.col-school .col-filter {
-  min-width: 0;
-  width: 100%;
 }
 #data-table th.col-video,
 #data-table td.col-video {
@@ -426,4 +487,22 @@ button:hover {
 #detail-table td.col-video {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+#detail-table tr.is-redacted td {
+  position: relative;
+  color: transparent;
+  user-select: none;
+}
+#detail-table tr.is-redacted td a {
+  visibility: hidden;
+}
+#detail-table tr.is-redacted td::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 6px;
+  bottom: 6px;
+  background: #5a5a5a;
+  border-radius: 2px;
 }
