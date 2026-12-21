@@ -40,18 +40,18 @@ permalink: "/{{ item.slug }}/"
 {% set mm_str = ("0" + mm) if mm < 10 else ("" + mm) %}
 {% set ss_str = ("0" + ss) if ss < 10 else ("" + ss) %}
 {% set ts_label = (hh_str + ":" + mm_str + ":" + ss_str) if sec_num > 0 else "" %}
-{% set page_title = (ts_label + " " + base_title) if ts_label else base_title %}
+{% set page_title = (base_title + " (" + ts_label + ")") if ts_label else base_title %}
 {% set video_quality = (item.Quality or "") | trim %}
 <title>{{ page_title }}</title>
 <link rel="stylesheet" href="../style.css">
 </head>
-<body>
+<body class="item-page">
 <div class="notice-banner" role="note">Some timestamps aren't recognized by the embedded player. Click the YouTube link to view at the correct timestamp.</div>
 <div class="toolbar item-toolbar">
   <a id="back-to-list" href="../">← Back to list</a>
   <div class="item-nav-links">
-    <a id="prev-video" href="#">← Previous video</a>
-    <a id="next-video" href="#">Next video →</a>
+    <a id="prev-video" href="#">← Previous</a>
+    <a id="next-video" href="#">Next →</a>
   </div>
 </div>
 <h1 class="page-heading">{{ page_title }}</h1>
@@ -85,23 +85,23 @@ permalink: "/{{ item.slug }}/"
   <span class="rating-summary" id="rating-status"></span>
   <span class="suggestion-widget" id="suggestion-widget" data-slug="{{ item.slug }}" data-title="{{ page_title }}">
     <span class="duplicate-report-wrap" id="duplicate-report-wrap">
-      <input type="text" id="duplicate-url-input" class="duplicate-url-input" placeholder="Video URL" aria-label="Duplicate Video URL" hidden>
+      <input type="text" id="duplicate-url-input" class="duplicate-url-input" placeholder="Duplicate Video URL" aria-label="Duplicate Video URL" hidden>
       <button type="button" class="suggestion-action duplicate-btn" id="duplicate-report-btn">Report Duplicate</button>
     </span>
 
     <button type="button" class="suggestion-action" id="toggle-sensitive-btn" aria-pressed="false" aria-label="Hide Win/Loss, Pin?, and Last Period" title="Toggle Win/Loss, Pin?, and Last Period">
-      <svg class="ui-icon" id="eye-icon-open" viewBox="0 0 24 24" aria-hidden="true">
+      <svg class="ui-icon eye-icon-open" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M1.5 12s3.8-7 10.5-7 10.5 7 10.5 7-3.8 7-10.5 7S1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
         <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
       </svg>
-      <svg class="ui-icon" id="eye-icon-closed" viewBox="0 0 24 24" aria-hidden="true" hidden>
+      <svg class="ui-icon eye-icon-closed" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M3 3l18 18M10.6 10.6A3 3 0 0 0 13.4 13.4M6.4 6.6C3.8 8.6 1.5 12 1.5 12s3.8 7 10.5 7c2.4 0 4.5-.8 6.2-2M9.9 5.2A10.6 10.6 0 0 1 12 5c6.7 0 10.5 7 10.5 7a18.5 18.5 0 0 1-2.5 3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
       </svg>
     </button>
 
     <div class="shortcuts-popover-wrap">
       <button type="button" class="suggestion-action" id="shortcuts-btn" aria-label="Keyboard shortcuts">
-        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <svg class="ui-icon keyboard-icon" viewBox="0 0 24 24" aria-hidden="true">
           <rect x="2" y="5" width="20" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
           <path d="M6 9h2M10 9h2M14 9h2M18 9h0M6 12h2M10 12h2M14 12h2M7 15.5h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
@@ -149,6 +149,7 @@ permalink: "/{{ item.slug }}/"
         {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
           {% set display_key = "Last Period" if key == "Last Round" else ("YouTube Link" if key == "Video" else key) %}
           {% set is_sensitive = key in ["Win / Loss", "Pin?", "Last Round", "Last Period"] %}
+          {% set is_readonly_edit = key in ["Date Added", "Quality"] %}
           <tr{% if is_sensitive %} data-sensitive-row="1"{% endif %}>
             <th>{{ display_key }}</th>
             {% if key == "Video" %}
@@ -156,9 +157,9 @@ permalink: "/{{ item.slug }}/"
                 {% if value %}<a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>{% endif %}
               </td>
             {% elseif key == "Quality" %}
-              <td data-suggest-field="{{ key }}" data-suggest-value="{{ video_quality }}">{{ video_quality }}</td>
+              <td data-suggest-field="{{ key }}" data-suggest-value="{{ video_quality }}" data-readonly-edit="1">{{ video_quality }}</td>
             {% else %}
-              <td data-suggest-field="{{ key }}" data-suggest-value="{{ value }}">{{ value }}</td>
+              <td data-suggest-field="{{ key }}" data-suggest-value="{{ value }}"{% if is_readonly_edit %} data-readonly-edit="1"{% endif %}>{{ value }}</td>
             {% endif %}
           </tr>
         {% endif %}
@@ -166,7 +167,7 @@ permalink: "/{{ item.slug }}/"
       {% if not has_quality_col and video_quality %}
         <tr>
           <th>Quality</th>
-          <td data-suggest-field="Quality" data-suggest-value="{{ video_quality }}">{{ video_quality }}</td>
+          <td data-suggest-field="Quality" data-suggest-value="{{ video_quality }}" data-readonly-edit="1">{{ video_quality }}</td>
         </tr>
       {% endif %}
     </tbody>
@@ -282,11 +283,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       nextSlug = visibleSlugs[idx + 1];
     }
     if (nextSlug) {
-      nextLink.textContent = "Next video →";
+      nextLink.textContent = "Next →";
       nextLink.href = `../${nextSlug}/`;
     } else if (allSlugs.length > 0) {
       const pick = allSlugs[Math.floor(Math.random() * allSlugs.length)];
-      nextLink.textContent = "Random next video →";
+      nextLink.textContent = "Next →";
       nextLink.href = `../${pick}/`;
     } else {
       nextLink.style.display = "none";
@@ -300,15 +301,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const sensitiveStorageKey = "wrHideSensitiveFields";
   const toggleSensitiveBtn = document.getElementById("toggle-sensitive-btn");
-  const eyeOpen = document.getElementById("eye-icon-open");
-  const eyeClosed = document.getElementById("eye-icon-closed");
   const sensitiveRows = Array.from(document.querySelectorAll("#detail-table [data-sensitive-row='1']"));
 
   function applySensitiveState(hidden) {
     sensitiveRows.forEach((row) => row.classList.toggle("is-redacted", hidden));
-    if (toggleSensitiveBtn) toggleSensitiveBtn.setAttribute("aria-pressed", hidden ? "true" : "false");
-    if (eyeOpen) eyeOpen.hidden = hidden;
-    if (eyeClosed) eyeClosed.hidden = !hidden;
+    if (toggleSensitiveBtn) {
+      toggleSensitiveBtn.setAttribute("aria-pressed", hidden ? "true" : "false");
+      toggleSensitiveBtn.classList.toggle("is-hidden-fields", hidden);
+    }
   }
 
   let sensitiveHidden = sessionStorage.getItem(sensitiveStorageKey) === "1";
@@ -491,9 +491,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     let editing = false;
     let dupExpanded = false;
 
+    function setDuplicateState(isDup) {
+      statusEl.textContent = isDup ? "Video already in database" : "";
+      statusEl.classList.toggle("is-duplicate-error", isDup);
+      if (editing) {
+        submitButton.disabled = isDup;
+      }
+    }
+
     function createSelect(fieldName, label, options, currentVal) {
       const select = document.createElement("select");
-      select.className = "suggestion-field";
+      select.className = "suggestion-field suggestion-select";
       select.dataset.field = fieldName;
       select.setAttribute("aria-label", label);
       options.forEach((opt) => {
@@ -509,15 +517,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     function closeSuggestionEditor() {
       cells.forEach((cell) => { cell.innerHTML = originalMarkup.get(cell); });
       editing = false;
+      submitButton.disabled = false;
       submitButton.innerHTML = pencilMarkup;
       submitButton.setAttribute("aria-label", "Suggest changes");
       cancelButton.hidden = true;
-      statusEl.textContent = "";
+      setDuplicateState(false);
       honeypot.value = "";
     }
 
     function openSuggestionEditor() {
       cells.forEach((cell) => {
+        if (cell.dataset.readonlyEdit === "1") return;
         const field = cell.dataset.suggestField;
         const label = cell.parentElement.querySelector("th").textContent.trim();
         const val = cell.dataset.suggestValue || "";
@@ -531,7 +541,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           editor.inputMode = "numeric";
           editor.pattern = "\\d{4}";
           editor.maxLength = 4;
-          editor.className = "suggestion-field";
+          editor.className = "suggestion-field suggestion-year";
           editor.dataset.field = field;
           editor.setAttribute("aria-label", label);
           editor.value = val;
@@ -544,17 +554,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (field === "Video") {
           editor.addEventListener("input", () => {
-            const dup = findDuplicateEntry(dbEntries, editor.value, currentYtId, currentSec);
-            statusEl.textContent = dup ? "Video already in database" : "";
+            const dup = Boolean(findDuplicateEntry(dbEntries, editor.value, currentYtId, currentSec));
+            setDuplicateState(dup);
           });
         }
         cell.replaceChildren(editor);
       });
       editing = true;
+      submitButton.disabled = false;
       submitButton.textContent = "Submit suggested changes";
       submitButton.setAttribute("aria-label", "Submit suggested changes");
       cancelButton.hidden = false;
-      statusEl.textContent = "";
+      setDuplicateState(false);
     }
 
     submitButton.addEventListener("click", async () => {
@@ -564,9 +575,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       let dupConflict = false;
       for (const cell of cells) {
         const editor = cell.querySelector(".suggestion-field");
+        if (!editor) continue;
         const field = editor.dataset.field;
         const val = editor.value.trim();
         if (field === "Year" && val && !/^\d{4}$/.test(val)) {
+          statusEl.classList.remove("is-duplicate-error");
           statusEl.textContent = "Year must be a numeric value between 0000 and 9999.";
           editor.focus();
           return;
@@ -578,13 +591,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       if (dupConflict) {
+        setDuplicateState(true);
         alert("Video already in database");
-        statusEl.textContent = "Video already in database";
         return;
       }
 
       submitButton.disabled = true;
       cancelButton.disabled = true;
+      statusEl.classList.remove("is-duplicate-error");
       statusEl.textContent = "Submitting...";
       try {
         const response = await fetch(`${API_BASE}/suggestions`, {
@@ -629,6 +643,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return;
         }
         dupBtn.disabled = true;
+        statusEl.classList.remove("is-duplicate-error");
         statusEl.textContent = "Submitting...";
         try {
           const response = await fetch(`${API_BASE}/duplicates`, {
