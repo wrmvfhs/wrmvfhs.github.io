@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Submit a video</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="toolbar item-toolbar">
+  <a id="back-to-list" href="../">← Back to list</a>
+</div>
+<h1 class="page-heading">Submit a video</h1>
+
+<form class="submission-form" id="video-submission-form">
+  <div class="submission-field">
+    <label for="school-team">School/Team</label>
+    <textarea id="school-team" name="School/Team" rows="2"></textarea>
+  </div>
+  <div class="submission-field">
+    <label for="state">State</label>
+    <textarea id="state" name="State" rows="2"></textarea>
+  </div>
+  <div class="submission-field">
+    <label for="youtube-link">YouTube Link</label>
+    <textarea id="youtube-link" name="Video" rows="2" required></textarea>
+  </div>
+  <div class="submission-field">
+    <label for="win-loss">Win / Loss</label>
+    <textarea id="win-loss" name="Win / Loss" rows="2"></textarea>
+  </div>
+  <div class="submission-field">
+    <label for="pin">Pin?</label>
+    <textarea id="pin" name="Pin?" rows="2"></textarea>
+  </div>
+  <div class="submission-field">
+    <label for="last-period">Last Period</label>
+    <textarea id="last-period" name="Last Period" rows="2"></textarea>
+  </div>
+  <div class="submission-field">
+    <label for="year">Year</label>
+    <textarea id="year" name="Year" rows="2"></textarea>
+  </div>
+  <input class="suggestion-honeypot" id="video-submission-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <div class="submission-submit-wrap">
+    <button type="submit" id="video-submission-submit" class="suggestion-action submission-submit">Submit</button>
+    <span id="video-submission-status" class="rating-summary" role="status" aria-live="polite"></span>
+  </div>
+</form>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const backLink = document.getElementById("back-to-list");
+  if (backLink) {
+    backLink.addEventListener("click", () => {
+      sessionStorage.setItem("wrRestoreList", "1");
+    });
+  }
+
+  let resetTimer = null;
+
+  document.getElementById("video-submission-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+
+    const submitButton = document.getElementById("video-submission-submit");
+    const status = document.getElementById("video-submission-status");
+    const honeypot = document.getElementById("video-submission-website");
+    const fields = Object.fromEntries(
+      Array.from(form.querySelectorAll("textarea")).map((field) => [
+        field.name,
+        field.value.trim()
+      ])
+    );
+
+    if (resetTimer !== null) {
+      window.clearTimeout(resetTimer);
+      resetTimer = null;
+    }
+
+    submitButton.disabled = true;
+    status.textContent = "Submitting...";
+    try {
+      const response = await fetch("https://wr-ratings.veryscared1.workers.dev/video-submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fields, website: honeypot.value })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not submit the video.");
+      }
+
+      form.reset();
+      submitButton.hidden = true;
+      status.textContent = "Video submitted for review.";
+      resetTimer = window.setTimeout(() => {
+        status.textContent = "";
+        submitButton.hidden = false;
+        resetTimer = null;
+      }, 2500);
+    } catch (error) {
+      status.textContent = error.message || "Could not submit the video.";
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+});
+</script>
+</body>
+</html>
