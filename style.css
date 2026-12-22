@@ -14,7 +14,7 @@ body {
   color: #ffffff;
 }
 body.item-page {
-  padding-bottom: 320px;
+  padding-bottom: 240px;
 }
 a {
   color: #8ab4f8;
@@ -74,7 +74,8 @@ button:disabled {
   gap: 8px;
   align-items: center;
 }
-.last-update {
+.last-update,
+.admin-link {
   white-space: nowrap;
   font-size: 0.9rem;
 }
@@ -319,6 +320,61 @@ input.suggestion-field.suggestion-year {
 .submission-submit {
   padding: 4px 10px;
   font-size: 0.9rem;
+}
+.admin-login-card,
+.admin-section {
+  width: 100%;
+  max-width: 960px;
+}
+.admin-section-heading {
+  margin: 24px 0 10px;
+  font-size: 1.1rem;
+  border-bottom: 1px solid #3a3a3a;
+  padding-bottom: 4px;
+}
+.admin-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: #181818;
+  border: 1px solid #3a3a3a;
+}
+.admin-divider {
+  border: 0;
+  border-top: 1px solid #3a3a3a;
+  margin: 16px 0;
+}
+.admin-meta {
+  font-size: 0.85rem;
+  color: #bbbbbb;
+}
+.admin-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.admin-accept-btn {
+  border-color: #34d399;
+  color: #34d399;
+}
+.admin-reject-btn,
+.admin-remove-btn {
+  border-color: #f87171;
+  color: #f87171;
+}
+.admin-dup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  background: #1e1e1e;
+  border: 1px solid #333333;
+}
+.admin-dup-row a {
+  overflow-wrap: anywhere;
 }
 .player-wrap {
   position: relative;
