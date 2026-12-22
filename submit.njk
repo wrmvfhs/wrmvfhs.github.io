@@ -11,16 +11,16 @@ permalink: "/submit/"
 </head>
 <body>
 <div class="toolbar item-toolbar">
-  <a id="back-to-list" href="../">← Back to list</a>
+  <a id="back-to-list" href="../">Back to list</a>
 </div>
 <h1 class="page-heading">Submit a video</h1>
 
 <form class="submission-form" id="video-submission-form">
   <div class="submission-field">
-    <label for="youtube-link">YouTube Link</label>
+    <label for="youtube-link">YouTube URL</label>
     <textarea id="youtube-link" name="Video" rows="2" required></textarea>
   </div>
-  <div class="submission-field">
+  <div class="submission-field submission-field-narrow">
     <label for="win-loss">Win / Loss</label>
     <select id="win-loss" name="Win / Loss">
       <option value="?">?</option>
@@ -28,7 +28,7 @@ permalink: "/submit/"
       <option value="L">L</option>
     </select>
   </div>
-  <div class="submission-field">
+  <div class="submission-field submission-field-narrow">
     <label for="pin">Pin?</label>
     <select id="pin" name="Pin?">
       <option value="?">?</option>
@@ -36,7 +36,7 @@ permalink: "/submit/"
       <option value="N">N</option>
     </select>
   </div>
-  <div class="submission-field">
+  <div class="submission-field submission-field-narrow">
     <label for="last-period">Last Period</label>
     <select id="last-period" name="Last Period">
       <option value="?">?</option>
@@ -46,7 +46,7 @@ permalink: "/submit/"
       <option value="OT">OT</option>
     </select>
   </div>
-  <div class="submission-field">
+  <div class="submission-field submission-field-narrow">
     <label for="year">Year</label>
     <input id="year" name="Year" type="text" inputmode="numeric" pattern="\d{4}" maxlength="4">
   </div>
