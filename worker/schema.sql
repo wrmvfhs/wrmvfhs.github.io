@@ -563,12 +563,3 @@ jobs:
         run: sleep 10
       - id: deployment
         uses: actions/deploy-pages@v4
-```[cite: 10]
-
-### Setup Checklist (Worker Secrets)
-Set these secrets on `wr-ratings` via Wrangler (or Cloudflare Worker settings):
-* `GITHUB_TOKEN`: Fine-grained GitHub PAT with Contents read/write on your repo.
-* `ADMIN_USER`: Your admin username.
-* `ADMIN_PASS_SALT`: Random salt string.
-* `ADMIN_PASS_HASH`: SHA-256 hex of `${ADMIN_PASS_SALT}:${password}`.
-* `ADMIN_SESSION_SECRET`: Random signing/hashing secret for admin session cookies.
