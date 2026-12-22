@@ -36,10 +36,17 @@ permalink: "/{{ item.slug }}/"
 {% set hh = (sec_num // 3600) %}
 {% set mm = ((sec_num % 3600) // 60) %}
 {% set ss = (sec_num % 60) %}
-{% set hh_str = ("0" + hh) if hh < 10 else ("" + hh) %}
-{% set mm_str = ("0" + mm) if mm < 10 else ("" + mm) %}
 {% set ss_str = ("0" + ss) if ss < 10 else ("" + ss) %}
-{% set ts_label = (hh_str + ":" + mm_str + ":" + ss_str) if sec_num > 0 else "" %}
+{% if hh > 0 %}
+  {% set mm_str = ("0" + mm) if mm < 10 else ("" + mm) %}
+  {% set ts_label = hh + ":" + mm_str + ":" + ss_str %}
+{% elseif mm > 0 %}
+  {% set ts_label = mm + ":" + ss_str %}
+{% elseif sec_num > 0 %}
+  {% set ts_label = "0:" + ss_str %}
+{% else %}
+  {% set ts_label = "" %}
+{% endif %}
 {% set page_title = (base_title + " (" + ts_label + ")") if ts_label else base_title %}
 {% set video_quality = (item.Quality or "") | trim %}
 <title>{{ page_title }}</title>
@@ -48,7 +55,7 @@ permalink: "/{{ item.slug }}/"
 <body class="item-page">
 <div class="notice-banner" role="note">Some timestamps aren't recognized by the embedded player. Click the YouTube link to view at the correct timestamp.</div>
 <div class="toolbar item-toolbar">
-  <a id="back-to-list" href="../">← Back to list</a>
+  <a id="back-to-list" href="../">Back to list</a>
   <div class="item-nav-links">
     <a id="prev-video" href="#">← Previous</a>
     <a id="next-video" href="#">Next →</a>
@@ -562,7 +569,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
       editing = true;
       submitButton.disabled = false;
-      submitButton.textContent = "Submit suggested changes";
+      submitButton.textContent = "Submit";
       submitButton.setAttribute("aria-label", "Submit suggested changes");
       cancelButton.hidden = false;
       setDuplicateState(false);
