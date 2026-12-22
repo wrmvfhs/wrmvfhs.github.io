@@ -16,6 +16,8 @@
     <a href="./submit/">Submit</a>
     <span aria-hidden="true">|</span>
     <a href="./contact/" class="last-update">Contact</a>
+    <span aria-hidden="true">|</span>
+    <a href="./admin/" class="admin-link">Admin</a>
   </div>
 </div>
 
@@ -64907,15 +64909,11 @@ document.addEventListener("DOMContentLoaded", () => {
   function getQualityScore(raw) {
     const text = String(raw || "").trim().toLowerCase();
     if (!text) return -1;
-
     const pMatch = text.match(/(\d{3,4})p\b/);
     if (pMatch) return Number(pMatch[1]);
-
     for (const [label, score] of Object.entries(NAMED_QUALITY_FALLBACKS)) {
       const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`).test(text)) {
-        return score;
-      }
+      if (new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`).test(text)) return score;
     }
     return 0;
   }
@@ -64932,9 +64930,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return new Date(year, month, day).getTime();
     }
     const isoParts = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (isoParts) {
-      return new Date(Number(isoParts[1]), Number(isoParts[2]) - 1, Number(isoParts[3])).getTime();
-    }
+    if (isoParts) return new Date(Number(isoParts[1]), Number(isoParts[2]) - 1, Number(isoParts[3])).getTime();
     return Date.parse(text);
   }
 
@@ -64949,35 +64945,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const colIdx = Number(wrap.dataset.col);
     const minEl = wrap.querySelector(".range-min");
     const maxEl = wrap.querySelector(".range-max");
-
     if (type === "year") {
       const years = Array.from(tbody.rows)
         .map((r) => Number((r.cells[colIdx]?.textContent || "").trim()))
         .filter((n) => Number.isInteger(n) && n > 1900 && n < 2100);
       const minVal = years.length ? Math.min(...years) : 2000;
       const maxVal = years.length ? Math.max(...years) : 2026;
-      minEl.min = String(minVal);
-      minEl.max = String(maxVal);
-      minEl.step = "1";
-      minEl.value = String(minVal);
-      maxEl.min = String(minVal);
-      maxEl.max = String(maxVal);
-      maxEl.step = "1";
-      maxEl.value = String(maxVal);
+      minEl.min = String(minVal); minEl.max = String(maxVal); minEl.step = "1"; minEl.value = String(minVal);
+      maxEl.min = String(minVal); maxEl.max = String(maxVal); maxEl.step = "1"; maxEl.value = String(maxVal);
     } else if (type === "date") {
       const times = Array.from(tbody.rows)
         .map((r) => parseDateAdded(r.cells[colIdx]?.textContent || ""))
         .filter((t) => !Number.isNaN(t));
       const minMs = times.length ? Math.min(...times) : Date.now();
       const maxMs = times.length ? Math.max(...times) : Date.now();
-      minEl.min = String(minMs);
-      minEl.max = String(maxMs);
-      minEl.step = "86400000";
-      minEl.value = String(minMs);
-      maxEl.min = String(minMs);
-      maxEl.max = String(maxMs);
-      maxEl.step = "86400000";
-      maxEl.value = String(maxMs);
+      minEl.min = String(minMs); minEl.max = String(maxMs); minEl.step = "86400000"; minEl.value = String(minMs);
+      maxEl.min = String(minMs); maxEl.max = String(maxMs); maxEl.step = "86400000"; maxEl.value = String(maxMs);
     } else if (type === "quality") {
       const scores = Array.from(tbody.rows)
         .map((r) => getQualityScore(r.cells[colIdx]?.textContent || ""))
@@ -64988,14 +64971,8 @@ document.addEventListener("DOMContentLoaded", () => {
         qualitySteps = filtered.length ? filtered : [{ label: `${minScore}p`, score: minScore }];
       }
       const maxIdx = qualitySteps.length - 1;
-      minEl.min = "0";
-      minEl.max = String(maxIdx);
-      minEl.step = "1";
-      minEl.value = "0";
-      maxEl.min = "0";
-      maxEl.max = String(maxIdx);
-      maxEl.step = "1";
-      maxEl.value = String(maxIdx);
+      minEl.min = "0"; minEl.max = String(maxIdx); minEl.step = "1"; minEl.value = "0";
+      maxEl.min = "0"; maxEl.max = String(maxIdx); maxEl.step = "1"; maxEl.value = String(maxIdx);
     }
   });
 
@@ -65026,35 +65003,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const fillEl = wrap.querySelector(".dual-slider-fill");
     const readout = wrap.querySelector(".dual-slider-readout");
     if (!minEl || !maxEl) return;
-
     const minBound = Number(minEl.min);
     const maxBound = Number(minEl.max);
     let minVal = Number(minEl.value);
     let maxVal = Number(maxEl.value);
-
     if (minVal > maxVal) {
-      if (activeKnob === "min") {
-        maxVal = minVal;
-        maxEl.value = String(maxVal);
-      } else {
-        minVal = maxVal;
-        minEl.value = String(minVal);
-      }
+      if (activeKnob === "min") { maxVal = minVal; maxEl.value = String(maxVal); }
+      else { minVal = maxVal; minEl.value = String(minVal); }
     }
-
-    if (activeKnob === "min") {
-      minEl.style.zIndex = "4";
-      maxEl.style.zIndex = "3";
-    } else if (activeKnob === "max") {
-      maxEl.style.zIndex = "4";
-      minEl.style.zIndex = "3";
-    } else {
+    if (activeKnob === "min") { minEl.style.zIndex = "4"; maxEl.style.zIndex = "3"; }
+    else if (activeKnob === "max") { maxEl.style.zIndex = "4"; minEl.style.zIndex = "3"; }
+    else {
       const span = Math.max(1, maxBound - minBound);
       const midPct = ((minVal + maxVal) / 2 - minBound) / span;
       minEl.style.zIndex = midPct > 0.5 ? "4" : "3";
       maxEl.style.zIndex = midPct > 0.5 ? "3" : "4";
     }
-
     if (fillEl) {
       const span = Math.max(1, maxBound - minBound);
       const leftPct = ((minVal - minBound) / span) * 100;
@@ -65088,80 +65052,48 @@ document.addEventListener("DOMContentLoaded", () => {
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     if (currentPage >= totalPages) currentPage = totalPages - 1;
     if (currentPage < 0) currentPage = 0;
-
     const start = total === 0 ? 0 : currentPage * PAGE_SIZE;
     const end = total === 0 ? 0 : Math.min(total, start + PAGE_SIZE);
     const pageSet = new Set(filteredRows.slice(start, end));
-
-    Array.from(tbody.rows).forEach((row) => {
-      row.style.display = pageSet.has(row) ? "" : "none";
-    });
-
-    if (summaryEl) {
-      const displayStart = total === 0 ? 0 : start + 1;
-      summaryEl.textContent = `${displayStart}-${end} of ${total}`;
-    }
+    Array.from(tbody.rows).forEach((row) => { row.style.display = pageSet.has(row) ? "" : "none"; });
+    if (summaryEl) summaryEl.textContent = `${total === 0 ? 0 : start + 1}-${end} of ${total}`;
     const canPrev = total > 0 && currentPage > 0;
     const canNext = total > 0 && currentPage < totalPages - 1;
-    setLinkDisabled(topPrevLink, !canPrev);
-    setLinkDisabled(prevLink, !canPrev);
-    setLinkDisabled(topNextLink, !canNext);
-    setLinkDisabled(nextLink, !canNext);
+    setLinkDisabled(topPrevLink, !canPrev); setLinkDisabled(prevLink, !canPrev);
+    setLinkDisabled(topNextLink, !canNext); setLinkDisabled(nextLink, !canNext);
   }
 
   function applyFilters(resetPage = false) {
     if (resetPage) currentPage = 0;
-
     const activeText = inputs
       .map((input) => ({ colIdx: Number(input.dataset.col), query: input.value.trim().toLowerCase() }))
       .filter((f) => f.query.length > 0);
-
     const activeRanges = rangeWraps
       .filter((wrap) => isRangeFilterActive(wrap))
-      .map((wrap) => ({
-        colIdx: Number(wrap.dataset.col),
-        type: wrap.dataset.rangeType,
-        minEl: wrap.querySelector(".range-min"),
-        maxEl: wrap.querySelector(".range-max")
-      }));
-
+      .map((wrap) => ({ colIdx: Number(wrap.dataset.col), type: wrap.dataset.rangeType, minEl: wrap.querySelector(".range-min"), maxEl: wrap.querySelector(".range-max") }));
     const matched = Array.from(tbody.rows).filter((row) => {
-      const matchesText = activeText.every((f) =>
-        (row.cells[f.colIdx]?.textContent || "").toLowerCase().includes(f.query)
-      );
-
+      const matchesText = activeText.every((f) => (row.cells[f.colIdx]?.textContent || "").toLowerCase().includes(f.query));
       const matchesRanges = activeRanges.every((r) => {
         const cell = row.cells[r.colIdx];
         const cellText = (cell?.textContent || "").trim();
         const minVal = Number(r.minEl.value);
         const maxVal = Number(r.maxEl.value);
-
-        if (r.type === "year") {
-          const val = Number(cellText);
-          return Boolean(cellText) && !Number.isNaN(val) && val >= minVal && val <= maxVal;
-        }
-        if (r.type === "date") {
-          const val = parseDateAdded(cellText);
-          return !Number.isNaN(val) && val >= minVal && val <= maxVal;
-        }
+        if (r.type === "year") { const val = Number(cellText); return Boolean(cellText) && !Number.isNaN(val) && val >= minVal && val <= maxVal; }
+        if (r.type === "date") { const val = parseDateAdded(cellText); return !Number.isNaN(val) && val >= minVal && val <= maxVal; }
         if (r.type === "quality") {
           const score = getQualityScore(cellText);
           const minScore = qualitySteps[minVal]?.score ?? qualitySteps[0]?.score ?? 0;
           const maxScore = qualitySteps[maxVal]?.score ?? qualitySteps[qualitySteps.length - 1]?.score ?? 2160;
-          if (score < 0) return false;
-          return score >= minScore && score <= maxScore;
+          return score >= 0 && score >= minScore && score <= maxScore;
         }
         if (r.type === "rating") {
           const score = Number(cell?.dataset.sortValue ?? -1);
-          if (score < 0) return minVal < 0;
-          return score >= minVal && score <= maxVal;
+          return score < 0 ? minVal < 0 : score >= minVal && score <= maxVal;
         }
         return true;
       });
-
       return matchesText && matchesRanges;
     });
-
     renderPage(matched);
   }
 
@@ -65176,35 +65108,19 @@ document.addEventListener("DOMContentLoaded", () => {
     applyFilters(false);
   }
 
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: "instant" });
-  };
-  const goPrevPage = (e) => {
-    e.preventDefault();
-    if (currentPage > 0) {
-      currentPage -= 1;
-      applyFilters(false);
-      scrollToTop();
-    }
-  };
-  const goNextPage = (e) => {
-    e.preventDefault();
-    currentPage += 1;
-    applyFilters(false);
-    scrollToTop();
-  };
+  const scrollToTop = () => window.scrollTo({ top: 0, behavior: "instant" });
+  const goPrevPage = (e) => { e.preventDefault(); if (currentPage > 0) { currentPage -= 1; applyFilters(false); scrollToTop(); } };
+  const goNextPage = (e) => { e.preventDefault(); currentPage += 1; applyFilters(false); scrollToTop(); };
   if (topPrevLink) topPrevLink.addEventListener("click", goPrevPage);
   if (prevLink) prevLink.addEventListener("click", goPrevPage);
   if (topNextLink) topNextLink.addEventListener("click", goNextPage);
   if (nextLink) nextLink.addEventListener("click", goNextPage);
 
   inputs.forEach((input) => input.addEventListener("input", () => applyFilters(true)));
-
   rangeWraps.forEach((wrap) => {
     const minEl = wrap.querySelector(".range-min");
     const maxEl = wrap.querySelector(".range-max");
     syncSliderVisuals(wrap, null);
-
     [{ el: minEl, side: "min" }, { el: maxEl, side: "max" }].forEach(({ el, side }) => {
       if (!el) return;
       el.addEventListener("pointerdown", () => { syncSliderVisuals(wrap, side); setAdjusting(wrap, true); });
@@ -65218,12 +65134,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const finishAllAdjustments = () => {
     let anyChanged = false;
-    rangeWraps.forEach((wrap) => {
-      if (wrap.classList.contains("is-adjusting")) {
-        setAdjusting(wrap, false);
-        anyChanged = true;
-      }
-    });
+    rangeWraps.forEach((wrap) => { if (wrap.classList.contains("is-adjusting")) { setAdjusting(wrap, false); anyChanged = true; } });
     if (anyChanged) applyFilters(true);
   };
   window.addEventListener("pointerup", finishAllAdjustments);
@@ -65248,25 +65159,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let sortDir = 1;
   let lastCol = null;
-
   function sortByColumn(colIdx, sortType, explicitDir = null, defaultDir = 1) {
-    if (explicitDir !== null) {
-      sortDir = explicitDir;
-      lastCol = colIdx;
-    } else if (lastCol === colIdx) {
-      sortDir *= -1;
-    } else {
-      sortDir = defaultDir;
-      lastCol = colIdx;
-    }
-
+    if (explicitDir !== null) { sortDir = explicitDir; lastCol = colIdx; }
+    else if (lastCol === colIdx) { sortDir *= -1; }
+    else { sortDir = defaultDir; lastCol = colIdx; }
     const rows = Array.from(tbody.rows);
     rows.sort((a, b) => {
-      if (sortType === "slug") {
-        return (a.dataset.slug || "").trim().localeCompare((b.dataset.slug || "").trim(), undefined, { numeric: true }) * sortDir;
-      }
-      const aCell = a.cells[colIdx];
-      const bCell = b.cells[colIdx];
+      if (sortType === "slug") return (a.dataset.slug || "").trim().localeCompare((b.dataset.slug || "").trim(), undefined, { numeric: true }) * sortDir;
+      const aCell = a.cells[colIdx]; const bCell = b.cells[colIdx];
       const aVal = (aCell?.dataset.sortValue ?? aCell?.textContent ?? "").trim();
       const bVal = (bCell?.dataset.sortValue ?? bCell?.textContent ?? "").trim();
       if (sortType === "quality") return (getQualityScore(aVal) - getQualityScore(bVal)) * sortDir;
@@ -65276,41 +65176,20 @@ document.addEventListener("DOMContentLoaded", () => {
     rows.forEach((row) => tbody.appendChild(row));
     applyFilters(true);
   }
-
-  sortButtons.forEach((btn) => {
-    btn.addEventListener("click", () =>
-      sortByColumn(Number(btn.dataset.col), btn.dataset.sortType, null, Number(btn.dataset.defaultDir || 1))
-    );
-  });
-  headerLabels.forEach((th) => {
-    th.addEventListener("click", () =>
-      sortByColumn(Number(th.dataset.col), th.dataset.sortType, null, Number(th.dataset.defaultDir || 1))
-    );
-  });
+  sortButtons.forEach((btn) => btn.addEventListener("click", () => sortByColumn(Number(btn.dataset.col), btn.dataset.sortType, null, Number(btn.dataset.defaultDir || 1))));
+  headerLabels.forEach((th) => th.addEventListener("click", () => sortByColumn(Number(th.dataset.col), th.dataset.sortType, null, Number(th.dataset.defaultDir || 1))));
 
   function saveListState() {
     const filterValues = {};
     inputs.forEach((input) => { if (input.value) filterValues[input.dataset.col] = input.value; });
     const rangeValues = {};
     rangeWraps.forEach((wrap) => {
-      if (isRangeFilterActive(wrap)) {
-        rangeValues[wrap.dataset.col] = {
-          min: wrap.querySelector(".range-min")?.value,
-          max: wrap.querySelector(".range-max")?.value
-        };
-      }
+      if (isRangeFilterActive(wrap)) rangeValues[wrap.dataset.col] = { min: wrap.querySelector(".range-min")?.value, max: wrap.querySelector(".range-max")?.value };
     });
     const rowOrder = Array.from(tbody.rows).map((row) => row.dataset.slug || "");
-    const visibleSlugs = Array.from(tbody.rows)
-      .filter((row) => row.style.display !== "none")
-      .map((row) => row.dataset.slug || "")
-      .filter(Boolean);
-    sessionStorage.setItem(
-      "wrListState",
-      JSON.stringify({ filterValues, rangeValues, rowOrder, visibleSlugs, currentPage })
-    );
+    const visibleSlugs = Array.from(tbody.rows).filter((row) => row.style.display !== "none").map((row) => row.dataset.slug || "").filter(Boolean);
+    sessionStorage.setItem("wrListState", JSON.stringify({ filterValues, rangeValues, rowOrder, visibleSlugs, currentPage }));
   }
-
   tbody.addEventListener("click", (e) => { if (e.target.closest("a[href^='./']")) saveListState(); });
   if (submitLink) submitLink.addEventListener("click", saveListState);
   if (contactLink) contactLink.addEventListener("click", saveListState);
@@ -65327,31 +65206,21 @@ document.addEventListener("DOMContentLoaded", () => {
         const rowMap = new Map(Array.from(tbody.rows).map((row) => [row.dataset.slug || "", row]));
         rowOrder.forEach((slug) => { const row = rowMap.get(slug); if (row) tbody.appendChild(row); });
       }
-      if (filterValues && typeof filterValues === "object") {
-        inputs.forEach((input) => { input.value = filterValues[input.dataset.col] || ""; });
-      }
+      if (filterValues && typeof filterValues === "object") inputs.forEach((input) => { input.value = filterValues[input.dataset.col] || ""; });
       if (rangeValues && typeof rangeValues === "object") {
         rangeWraps.forEach((wrap) => {
           const saved = rangeValues[wrap.dataset.col];
           const minEl = wrap.querySelector(".range-min");
           const maxEl = wrap.querySelector(".range-max");
-          if (saved) {
-            if (minEl && saved.min !== undefined) minEl.value = saved.min;
-            if (maxEl && saved.max !== undefined) maxEl.value = saved.max;
-          } else {
-            if (minEl) minEl.value = minEl.min;
-            if (maxEl) maxEl.value = maxEl.max;
-          }
-          setAdjusting(wrap, false);
-          syncSliderVisuals(wrap, null);
+          if (saved) { if (minEl && saved.min !== undefined) minEl.value = saved.min; if (maxEl && saved.max !== undefined) maxEl.value = saved.max; }
+          else { if (minEl) minEl.value = minEl.min; if (maxEl) maxEl.value = maxEl.max; }
+          setAdjusting(wrap, false); syncSliderVisuals(wrap, null);
         });
       }
       currentPage = Number.isInteger(savedPage) && savedPage >= 0 ? savedPage : 0;
       applyFilters(false);
       return true;
-    } catch (_) {
-      return false;
-    }
+    } catch (_) { return false; }
   }
 
   async function loadRatings() {
@@ -65361,27 +65230,15 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!res.ok) return;
       const { ratings } = await res.json();
       if (!ratings) return;
-
       Array.from(tbody.rows).forEach((row) => {
         const slug = row.dataset.slug;
         const cell = row.querySelector(".col-rating");
         if (!slug || !cell) return;
         let link = cell.querySelector("a");
-        if (!link) {
-          link = document.createElement("a");
-          link.href = `./${slug}/`;
-          cell.textContent = "";
-          cell.appendChild(link);
-        }
+        if (!link) { link = document.createElement("a"); link.href = `./${slug}/`; cell.textContent = ""; cell.appendChild(link); }
         const entry = ratings[slug];
-        if (entry && entry.count > 0) {
-          const avgNum = Number(entry.avg);
-          link.textContent = `${avgNum.toFixed(1)} (${entry.count})`;
-          cell.dataset.sortValue = String(avgNum);
-        } else {
-          link.textContent = "—";
-          cell.dataset.sortValue = "-1";
-        }
+        if (entry && entry.count > 0) { const avgNum = Number(entry.avg); link.textContent = `${avgNum.toFixed(1)} (${entry.count})`; cell.dataset.sortValue = String(avgNum); }
+        else { link.textContent = "—"; cell.dataset.sortValue = "-1"; }
       });
       applyFilters(false);
     } catch (_) {}

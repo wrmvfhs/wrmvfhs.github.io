@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="toolbar item-toolbar">
+  <a id="back-to-list" href="../">← Back to list</a>
+  <button type="button" id="admin-logout" hidden>Log out</button>
+</div>
+<h1 class="page-heading">Admin</h1>
+
+<form class="submission-form admin-login-card" id="admin-login-form">
+  <div class="submission-field submission-field-narrow">
+    <label for="admin-username">Username</label>
+    <input id="admin-username" name="username" type="text" autocomplete="username" required>
+  </div>
+  <div class="submission-field submission-field-narrow">
+    <label for="admin-password">Password</label>
+    <input id="admin-password" name="password" type="password" autocomplete="current-password" required>
+  </div>
+  <div class="submission-submit-wrap">
+    <button type="submit" id="admin-login-submit" class="suggestion-action submission-submit">Sign in</button>
+    <span id="admin-login-status" class="rating-summary" role="status" aria-live="polite"></span>
+  </div>
+</form>
+
+<div class="admin-section" id="admin-dashboard" hidden>
+  <span id="admin-status" class="rating-summary" role="status" aria-live="polite"></span>
+
+  <h2 class="admin-section-heading">Video Submissions &amp; Edits</h2>
+  <div id="submissions-list"></div>
+
+  <h2 class="admin-section-heading">Duplicate Reports</h2>
+  <div id="duplicates-list"></div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const API_BASE = "https://wr-ratings.veryscared1.workers.dev";
+  const backLink = document.getElementById("back-to-list");
+  if (backLink) backLink.addEventListener("click", () => sessionStorage.setItem("wrRestoreList", "1"));
+
+  const loginForm = document.getElementById("admin-login-form");
+  const loginStatus = document.getElementById("admin-login-status");
+  const logoutBtn = document.getElementById("admin-logout");
+  const dashboard = document.getElementById("admin-dashboard");
+  const adminStatus = document.getElementById("admin-status");
+  const submissionsList = document.getElementById("submissions-list");
+  const duplicatesList = document.getElementById("duplicates-list");
+
+  function makeSelect(name, label, options, value) {
+    const select = document.createElement("select");
+    select.name = name;
+    select.setAttribute("aria-label", label);
+    options.forEach((opt) => {
+      const el = document.createElement("option");
+      el.value = opt;
+      el.textContent = opt;
+      if (String(value || "?").toUpperCase() === opt) el.selected = true;
+      select.appendChild(el);
+    });
+    return select;
+  }
+
+  function makeField(labelText, control, narrow = false) {
+    const wrap = document.createElement("div");
+    wrap.className = narrow ? "submission-field submission-field-narrow" : "submission-field";
+    const label = document.createElement("label");
+    label.textContent = labelText;
+    wrap.append(label, control);
+    return wrap;
+  }
+
+  function renderSubmissionCard(item) {
+    const fields = item.fields || {};
+    const card = document.createElement("div");
+    card.className = "admin-card";
+    card.dataset.id = item.id;
+
+    const meta = document.createElement("div");
+    meta.className = "admin-meta";
+    meta.textContent = item.kind === "edit"
+      ? `Edit · slug: ${item.slug || "(none)"} · Date Added (preserved): ${fields["Date Added"] || "(none)"}`
+      : "New video submission · Date Added will be set on Accept";
+
+    const videoInput = document.createElement("textarea");
+    videoInput.name = "Video";
+    videoInput.rows = 2;
+    videoInput.required = true;
+    videoInput.value = fields.Video || "";
+
+    const titleInput = document.createElement("input");
+    titleInput.name = "Video Title";
+    titleInput.type = "text";
+    titleInput.value = fields["Video Title"] || "";
+
+    const qualityInput = document.createElement("input");
+    qualityInput.name = "Quality";
+    qualityInput.type = "text";
+    qualityInput.value = fields.Quality || "";
+
+    const winLossSelect = makeSelect("Win / Loss", "Win / Loss", ["?", "W", "L"], fields["Win / Loss"]);
+    const pinSelect = makeSelect("Pin?", "Pin?", ["?", "Y", "N"], fields["Pin?"]);
+    const lastPeriodSelect = makeSelect("Last Period", "Last Period", ["?", "1", "2", "3", "OT"], fields["Last Period"] || fields["Last Round"]);
+
+    const yearInput = document.createElement("input");
+    yearInput.name = "Year";
+    yearInput.type = "text";
+    yearInput.inputMode = "numeric";
+    yearInput.pattern = "\\d{4}";
+    yearInput.maxLength = 4;
+    yearInput.value = fields.Year || "";
+
+    const actions = document.createElement("div");
+    actions.className = "admin-actions";
+
+    const acceptBtn = document.createElement("button");
+    acceptBtn.type = "button";
+    acceptBtn.className = "admin-accept-btn";
+    acceptBtn.textContent = "Accept";
+
+    const rejectBtn = document.createElement("button");
+    rejectBtn.type = "button";
+    rejectBtn.className = "admin-reject-btn";
+    rejectBtn.textContent = "Reject";
+
+    const rowStatus = document.createElement("span");
+    rowStatus.className = "rating-summary";
+
+    const collectFields = () => {
+      const yearVal = yearInput.value.trim();
+      if (yearVal && !/^\d{4}$/.test(yearVal)) {
+        rowStatus.textContent = "Year must be a 4-digit number.";
+        yearInput.focus();
+        return null;
+      }
+      const videoVal = videoInput.value.trim();
+      if (!videoVal) {
+        rowStatus.textContent = "YouTube URL is required.";
+        videoInput.focus();
+        return null;
+      }
+      return {
+        Video: videoVal,
+        "Video Title": titleInput.value.trim(),
+        Quality: qualityInput.value.trim(),
+        "Win / Loss": winLossSelect.value,
+        "Pin?": pinSelect.value,
+        "Last Period": lastPeriodSelect.value,
+        Year: yearVal
+      };
+    };
+
+    acceptBtn.addEventListener("click", async () => {
+      const updatedFields = collectFields();
+      if (!updatedFields) return;
+      acceptBtn.disabled = true;
+      rejectBtn.disabled = true;
+      rowStatus.textContent = "Saving to wr.csv...";
+      try {
+        const res = await fetch(`${API_BASE}/admin/submissions/${encodeURIComponent(item.id)}/accept`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ fields: updatedFields })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Accept failed.");
+        card.nextElementSibling?.tagName === "HR" && card.nextElementSibling.remove();
+        card.remove();
+      } catch (err) {
+        rowStatus.textContent = err.message || "Accept failed.";
+        acceptBtn.disabled = false;
+        rejectBtn.disabled = false;
+      }
+    });
+
+    rejectBtn.addEventListener("click", async () => {
+      acceptBtn.disabled = true;
+      rejectBtn.disabled = true;
+      rowStatus.textContent = "Rejecting...";
+      try {
+        const res = await fetch(`${API_BASE}/admin/submissions/${encodeURIComponent(item.id)}/reject`, {
+          method: "POST",
+          credentials: "include"
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Reject failed.");
+        card.nextElementSibling?.tagName === "HR" && card.nextElementSibling.remove();
+        card.remove();
+      } catch (err) {
+        rowStatus.textContent = err.message || "Reject failed.";
+        acceptBtn.disabled = false;
+        rejectBtn.disabled = false;
+      }
+    });
+
+    actions.append(acceptBtn, rejectBtn, rowStatus);
+    card.append(
+      meta,
+      makeField("YouTube URL", videoInput),
+      makeField("Video Title", titleInput),
+      makeField("Quality", qualityInput),
+      makeField("Win / Loss", winLossSelect, true),
+      makeField("Pin?", pinSelect, true),
+      makeField("Last Period", lastPeriodSelect, true),
+      makeField("Year", yearInput, true),
+      actions
+    );
+    return card;
+  }
+
+  function renderDuplicateCard(dup) {
+    const card = document.createElement("div");
+    card.className = "admin-card";
+    card.dataset.id = dup.id;
+
+    const urls = [
+      { label: "Item URL", url: dup.originalUrl || "" },
+      { label: "Reported Duplicate URL", url: dup.duplicateUrl || "" }
+    ];
+
+    urls.forEach(({ label, url }) => {
+      const row = document.createElement("div");
+      row.className = "admin-dup-row";
+      const link = document.createElement("a");
+      link.href = url || "#";
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = `${label}: ${url || "(none)"}`;
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "admin-remove-btn";
+      removeBtn.textContent = "Remove";
+      removeBtn.disabled = !url;
+      removeBtn.addEventListener("click", async () => {
+        removeBtn.disabled = true;
+        try {
+          const res = await fetch(`${API_BASE}/admin/duplicates/${encodeURIComponent(dup.id)}/remove`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ url })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Could not remove entry.");
+          card.nextElementSibling?.tagName === "HR" && card.nextElementSibling.remove();
+          card.remove();
+        } catch (err) {
+          removeBtn.disabled = false;
+          adminStatus.textContent = err.message || "Could not remove entry.";
+        }
+      });
+
+      row.append(link, removeBtn);
+      card.appendChild(row);
+    });
+
+    return card;
+  }
+
+  async function loadQueue() {
+    adminStatus.textContent = "Loading queue...";
+    const res = await fetch(`${API_BASE}/admin/queue`, { credentials: "include", cache: "no-store" });
+    if (res.status === 401) {
+      loginForm.hidden = false;
+      logoutBtn.hidden = true;
+      dashboard.hidden = true;
+      return;
+    }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Could not load queue.");
+
+    loginForm.hidden = true;
+    logoutBtn.hidden = false;
+    dashboard.hidden = false;
+    adminStatus.textContent = "";
+
+    submissionsList.replaceChildren();
+    const subs = data.submissions || [];
+    if (!subs.length) {
+      submissionsList.innerHTML = '<p class="rating-summary">No pending video submissions or edits.</p>';
+    } else {
+      subs.forEach((item, idx) => {
+        submissionsList.appendChild(renderSubmissionCard(item));
+        if (idx < subs.length - 1) submissionsList.appendChild(document.createElement("hr")).className = "admin-divider";
+      });
+    }
+
+    duplicatesList.replaceChildren();
+    const dups = data.duplicates || [];
+    if (!dups.length) {
+      duplicatesList.innerHTML = '<p class="rating-summary">No pending duplicate reports.</p>';
+    } else {
+      dups.forEach((dup, idx) => {
+        duplicatesList.appendChild(renderDuplicateCard(dup));
+        if (idx < dups.length - 1) duplicatesList.appendChild(document.createElement("hr")).className = "admin-divider";
+      });
+    }
+  }
+
+  loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    loginStatus.textContent = "Signing in...";
+    const res = await fetch(`${API_BASE}/admin/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        username: document.getElementById("admin-username").value.trim(),
+        password: document.getElementById("admin-password").value
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      loginStatus.textContent = data.error || "Invalid credentials.";
+      return;
+    }
+    loginStatus.textContent = "";
+    await loadQueue();
+  });
+
+  logoutBtn.addEventListener("click", async () => {
+    await fetch(`${API_BASE}/admin/logout`, { method: "POST", credentials: "include" });
+    dashboard.hidden = true;
+    logoutBtn.hidden = true;
+    loginForm.hidden = false;
+  });
+
+  loadQueue().catch((err) => {
+    loginStatus.textContent = err.message || "";
+  });
+});
+</script>
+</body>
+</html>
