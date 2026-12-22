@@ -92,10 +92,24 @@ button:disabled {
 }
 .pagination-top {
   justify-content: center;
+  gap: 10px;
+}
+.page-arrow {
+  text-decoration: none;
+  padding: 0 4px;
+  font-weight: 700;
 }
 .pagination-bottom {
-  justify-content: space-between;
+  justify-content: center;
+  gap: 28px;
   margin-top: 10px;
+}
+.page-link {
+  text-decoration: none;
+}
+.page-link:hover,
+.page-arrow:hover {
+  text-decoration: underline;
 }
 .page-heading {
   margin: 0 0 8px 0;
@@ -280,6 +294,9 @@ input.suggestion-field.suggestion-year {
 .submission-field {
   display: grid;
   gap: 4px;
+}
+.submission-field-narrow {
+  max-width: 140px;
 }
 .submission-field textarea,
 .submission-field select,
