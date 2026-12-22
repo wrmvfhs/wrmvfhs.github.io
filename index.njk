@@ -20,7 +20,9 @@
 </div>
 {% if wr and (wr | length) > 0 %}
 <div class="pagination-bar pagination-top">
-  <span id="pagination-summary" class="rating-summary" aria-live="polite">0-0 of 0</span>
+  <a href="#" id="top-prev-page" class="page-arrow" aria-label="Previous page">&lt;</a>
+  <span id="pagination-summary" class="rating-summary" aria-live="polite">1-100 of {{ wr | length }}</span>
+  <a href="#" id="top-next-page" class="page-arrow" aria-label="Next page">&gt;</a>
 </div>
 {% set col_count = 1 %}
 {% for key, value in wr[0] %}
@@ -100,8 +102,8 @@
                     <div class="dual-slider-track-wrap">
                       <div class="dual-slider-rail"></div>
                       <div class="dual-slider-fill"></div>
-                      <input type="range" class="dual-knob range-min" min="0" max="7" step="1" value="0" aria-label="Min Quality">
-                      <input type="range" class="dual-knob range-max" min="0" max="7" step="1" value="7" aria-label="Max Quality">
+                      <input type="range" class="dual-knob range-min" min="0" max="5" step="1" value="0" aria-label="Min Quality">
+                      <input type="range" class="dual-knob range-max" min="0" max="5" step="1" value="5" aria-label="Max Quality">
                     </div>
                     <div class="dual-slider-readout" aria-live="polite"></div>
                   </div>
@@ -202,8 +204,8 @@
   </table>
 </div>
 <div class="pagination-bar pagination-bottom">
-  <button type="button" id="prev-page">Previous</button>
-  <button type="button" id="next-page">Next</button>
+  <a href="#" id="prev-page" class="page-link">← Previous</a>
+  <a href="#" id="next-page" class="page-link">Next →</a>
 </div>
 <script>
 document.addEventListener("DOMContentLoaded", () => {
@@ -217,8 +219,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const submitLink = document.querySelector(".toolbar-right a[href^='./submit']");
   const contactLink = document.querySelector(".toolbar-right a[href^='./contact']");
   const summaryEl = document.getElementById("pagination-summary");
-  const prevBtn = document.getElementById("prev-page");
-  const nextBtn = document.getElementById("next-page");
+  const topPrevLink = document.getElementById("top-prev-page");
+  const topNextLink = document.getElementById("top-next-page");
+  const prevLink = document.getElementById("prev-page");
+  const nextLink = document.getElementById("next-page");
   const inputs = Array.from(table.querySelectorAll(".col-filter"));
   const rangeWraps = Array.from(table.querySelectorAll(".dual-slider-col"));
   const sortButtons = Array.from(table.querySelectorAll(".sort-btn"));
@@ -226,11 +230,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let currentPage = 0;
 
-  // Index 0 = blank values (far left), Index 1 = reserved '?' (second-to-left), Index 2 = 0p/0, then resolutions
   const QUALITY_STEPS = [
-    { label: "Blank", score: -2 },
-    { label: "?", score: -1 },
-    { label: "0", score: 0 },
+    { label: "Any", score: 0 },
     { label: "360p", score: 360 },
     { label: "480p", score: 480 },
     { label: "720p", score: 720 },
@@ -251,12 +252,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function getQualityScore(raw) {
     const text = String(raw || "").trim().toLowerCase();
-    if (!text) return -2;
-    if (text === "?") return -1;
+    if (!text) return -1;
 
     const pMatch = text.match(/(\d{3,4})p\b/);
     if (pMatch) return Number(pMatch[1]);
-    if (text === "0" || text === "0p") return 0;
 
     for (const [label, score] of Object.entries(NAMED_QUALITY_FALLBACKS)) {
       const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -337,7 +336,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return a === b ? a : `${a}–${b}`;
     }
     if (type === "quality") {
-      const a = QUALITY_STEPS[minVal]?.label || "Blank";
+      const a = QUALITY_STEPS[minVal]?.label || "Any";
       const b = QUALITY_STEPS[maxVal]?.label || "4K";
       return minVal === maxVal ? a : `${a}–${b}`;
     }
@@ -406,6 +405,12 @@ document.addEventListener("DOMContentLoaded", () => {
     return Number(minEl.value) > Number(minEl.min) || Number(maxEl.value) < Number(maxEl.max);
   }
 
+  function setLinkDisabled(el, disabled) {
+    if (!el) return;
+    el.classList.toggle("is-disabled", disabled);
+    el.setAttribute("aria-disabled", disabled ? "true" : "false");
+  }
+
   function renderPage(filteredRows) {
     const total = filteredRows.length;
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -420,9 +425,16 @@ document.addEventListener("DOMContentLoaded", () => {
       row.style.display = pageSet.has(row) ? "" : "none";
     });
 
-    if (summaryEl) summaryEl.textContent = `${start}-${end} of ${total}`;
-    if (prevBtn) prevBtn.disabled = total === 0 || currentPage <= 0;
-    if (nextBtn) nextBtn.disabled = total === 0 || currentPage >= totalPages - 1;
+    if (summaryEl) {
+      const displayStart = total === 0 ? 0 : start + 1;
+      summaryEl.textContent = `${displayStart}-${end} of ${total}`;
+    }
+    const canPrev = total > 0 && currentPage > 0;
+    const canNext = total > 0 && currentPage < totalPages - 1;
+    setLinkDisabled(topPrevLink, !canPrev);
+    setLinkDisabled(prevLink, !canPrev);
+    setLinkDisabled(topNextLink, !canNext);
+    setLinkDisabled(nextLink, !canNext);
   }
 
   function applyFilters(resetPage = false) {
@@ -462,9 +474,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         if (r.type === "quality") {
           const score = getQualityScore(cellText);
-          const minScore = QUALITY_STEPS[minVal]?.score ?? -2;
+          const minScore = QUALITY_STEPS[minVal]?.score ?? 0;
           const maxScore = QUALITY_STEPS[maxVal]?.score ?? 2160;
-          if (maxScore === -1) return cellText === "" || cellText === "?";
+          if (score < 0) return false;
           return score >= minScore && score <= maxScore;
         }
         if (r.type === "rating") {
@@ -492,20 +504,22 @@ document.addEventListener("DOMContentLoaded", () => {
     applyFilters(false);
   }
 
-  if (prevBtn) {
-    prevBtn.addEventListener("click", () => {
-      if (currentPage > 0) {
-        currentPage -= 1;
-        applyFilters(false);
-      }
-    });
-  }
-  if (nextBtn) {
-    nextBtn.addEventListener("click", () => {
-      currentPage += 1;
+  const goPrevPage = (e) => {
+    e.preventDefault();
+    if (currentPage > 0) {
+      currentPage -= 1;
       applyFilters(false);
-    });
-  }
+    }
+  };
+  const goNextPage = (e) => {
+    e.preventDefault();
+    currentPage += 1;
+    applyFilters(false);
+  };
+  if (topPrevLink) topPrevLink.addEventListener("click", goPrevPage);
+  if (prevLink) prevLink.addEventListener("click", goPrevPage);
+  if (topNextLink) topNextLink.addEventListener("click", goNextPage);
+  if (nextLink) nextLink.addEventListener("click", goNextPage);
 
   inputs.forEach((input) => input.addEventListener("input", () => applyFilters(true)));
 
