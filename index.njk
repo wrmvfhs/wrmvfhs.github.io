@@ -102,8 +102,8 @@
                     <div class="dual-slider-track-wrap">
                       <div class="dual-slider-rail"></div>
                       <div class="dual-slider-fill"></div>
-                      <input type="range" class="dual-knob range-min" min="0" max="5" step="1" value="0" aria-label="Min Quality">
-                      <input type="range" class="dual-knob range-max" min="0" max="5" step="1" value="5" aria-label="Max Quality">
+                      <input type="range" class="dual-knob range-min" min="0" max="4" step="1" value="0" aria-label="Min Quality">
+                      <input type="range" class="dual-knob range-max" min="0" max="4" step="1" value="4" aria-label="Max Quality">
                     </div>
                     <div class="dual-slider-readout" aria-live="polite"></div>
                   </div>
@@ -230,14 +230,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let currentPage = 0;
 
-  const QUALITY_STEPS = [
-    { label: "Any", score: 0 },
+  const BASE_QUALITY_STEPS = [
     { label: "360p", score: 360 },
     { label: "480p", score: 480 },
     { label: "720p", score: 720 },
     { label: "1080p", score: 1080 },
     { label: "4K", score: 2160 }
   ];
+  let qualitySteps = BASE_QUALITY_STEPS.slice();
 
   const NAMED_QUALITY_FALLBACKS = {
     "8k": 4320,
@@ -324,6 +324,24 @@ document.addEventListener("DOMContentLoaded", () => {
       maxEl.max = String(maxMs);
       maxEl.step = "86400000";
       maxEl.value = String(maxMs);
+    } else if (type === "quality") {
+      const scores = Array.from(tbody.rows)
+        .map((r) => getQualityScore(r.cells[colIdx]?.textContent || ""))
+        .filter((s) => s > 0);
+      if (scores.length) {
+        const minScore = Math.min(...scores);
+        const filtered = BASE_QUALITY_STEPS.filter((step) => step.score >= minScore);
+        qualitySteps = filtered.length ? filtered : [{ label: `${minScore}p`, score: minScore }];
+      }
+      const maxIdx = qualitySteps.length - 1;
+      minEl.min = "0";
+      minEl.max = String(maxIdx);
+      minEl.step = "1";
+      minEl.value = "0";
+      maxEl.min = "0";
+      maxEl.max = String(maxIdx);
+      maxEl.step = "1";
+      maxEl.value = String(maxIdx);
     }
   });
 
@@ -336,8 +354,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return a === b ? a : `${a}–${b}`;
     }
     if (type === "quality") {
-      const a = QUALITY_STEPS[minVal]?.label || "Any";
-      const b = QUALITY_STEPS[maxVal]?.label || "4K";
+      const a = qualitySteps[minVal]?.label || qualitySteps[0]?.label || "360p";
+      const b = qualitySteps[maxVal]?.label || qualitySteps[qualitySteps.length - 1]?.label || "4K";
       return minVal === maxVal ? a : `${a}–${b}`;
     }
     if (type === "rating") {
@@ -474,8 +492,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         if (r.type === "quality") {
           const score = getQualityScore(cellText);
-          const minScore = QUALITY_STEPS[minVal]?.score ?? 0;
-          const maxScore = QUALITY_STEPS[maxVal]?.score ?? 2160;
+          const minScore = qualitySteps[minVal]?.score ?? qualitySteps[0]?.score ?? 0;
+          const maxScore = qualitySteps[maxVal]?.score ?? qualitySteps[qualitySteps.length - 1]?.score ?? 2160;
           if (score < 0) return false;
           return score >= minScore && score <= maxScore;
         }
@@ -504,17 +522,22 @@ document.addEventListener("DOMContentLoaded", () => {
     applyFilters(false);
   }
 
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
   const goPrevPage = (e) => {
     e.preventDefault();
     if (currentPage > 0) {
       currentPage -= 1;
       applyFilters(false);
+      scrollToTop();
     }
   };
   const goNextPage = (e) => {
     e.preventDefault();
     currentPage += 1;
     applyFilters(false);
+    scrollToTop();
   };
   if (topPrevLink) topPrevLink.addEventListener("click", goPrevPage);
   if (prevLink) prevLink.addEventListener("click", goPrevPage);
