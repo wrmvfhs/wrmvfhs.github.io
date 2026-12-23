@@ -3,12 +3,13 @@ main = "src/index.js"
 compatibility_date = "2026-01-01"
 
 [vars]
+ADMIN_USERS_JSON = "{\"veryscared\":\"wrestlemiracle\",\"bob\":\"change-me-2\"}"
 ALLOWED_ORIGIN = "https://wrmvfhs.github.io"
-SUGGESTION_FROM = "WR Suggestions <onboarding@resend.dev>"
+CSV_PATH = "wr.csv"
+GITHUB_BRANCH = "main"
 GITHUB_OWNER = "wrmvfhs"
 GITHUB_REPO = "wr"
-GITHUB_BRANCH = "main"
-CSV_PATH = "wr.csv"
+SUGGESTION_FROM = "WR Suggestions <onboarding@resend.dev>"
 
 [[d1_databases]]
 binding = "DB"
