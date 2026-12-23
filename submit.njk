@@ -46,10 +46,6 @@ permalink: "/submit/"
       <option value="OT">OT</option>
     </select>
   </div>
-  <div class="submission-field submission-field-narrow">
-    <label for="year">Year</label>
-    <input id="year" name="Year" type="text" inputmode="numeric" pattern="\d{4}" maxlength="4">
-  </div>
   <input class="suggestion-honeypot" id="video-submission-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
   <div class="submission-submit-wrap">
     <button type="submit" id="video-submission-submit" class="suggestion-action submission-submit">Submit</button>
@@ -141,15 +137,6 @@ document.addEventListener("DOMContentLoaded", () => {
     event.preventDefault();
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
-
-    const yearField = document.getElementById("year");
-    const yearVal = yearField.value.trim();
-    if (yearVal && !/^\d{4}$/.test(yearVal)) {
-      status.classList.remove("is-duplicate-error");
-      status.textContent = "Year must be a numeric value between 0000 and 9999.";
-      yearField.focus();
-      return;
-    }
 
     if (findDuplicate(videoField.value)) {
       setDuplicateState(true);
