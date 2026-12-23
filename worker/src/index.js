@@ -40,6 +40,26 @@ function parseCookies(cookieHeader) {
   return out;
 }
 
+function getConfiguredAdmins(env) {
+  const admins = new Map();
+  if (env.ADMIN_USERS_JSON) {
+    try {
+      const parsed = JSON.parse(env.ADMIN_USERS_JSON);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        for (const [user, pass] of Object.entries(parsed)) {
+          if (typeof user === "string" && typeof pass === "string" && user.length > 0) {
+            admins.set(user, pass);
+          }
+        }
+      }
+    } catch {}
+  }
+  if (env.ADMIN_USER && typeof env.ADMIN_PASSWORD === "string") {
+    admins.set(env.ADMIN_USER, env.ADMIN_PASSWORD);
+  }
+  return admins;
+}
+
 function parseCsvLine(line) {
   const cells = [];
   let cur = "";
@@ -307,8 +327,9 @@ export default {
       if (errorResponse) return errorResponse;
       const username = String(body?.username || "");
       const password = String(body?.password || "");
-      const passHash = await sha256Hex(`${env.ADMIN_PASS_SALT || ""}:${password}`);
-      if (username !== env.ADMIN_USER || passHash !== env.ADMIN_PASS_HASH) {
+      const admins = getConfiguredAdmins(env);
+      const expectedPassword = admins.get(username);
+      if (!expectedPassword || password !== expectedPassword) {
         return jsonResponse({ error: "Invalid credentials" }, 401, origin, allowedOrigin);
       }
       const token = crypto.randomUUID();
