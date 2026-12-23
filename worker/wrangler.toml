@@ -4,10 +4,10 @@ compatibility_date = "2026-01-01"
 
 [vars]
 ALLOWED_ORIGIN = "https://wrmvfhs.github.io"
-CSV_PATH = "wr.csv"
+CSV_PATH = "_data/wr.csv"
 GITHUB_BRANCH = "main"
 GITHUB_OWNER = "wrmvfhs"
-GITHUB_REPO = "wr"
+GITHUB_REPO = "wrmvfhs.github.io"
 SUGGESTION_FROM = "WR Suggestions <onboarding@resend.dev>"
 
 [[d1_databases]]
