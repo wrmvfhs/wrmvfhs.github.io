@@ -12,7 +12,6 @@ permalink: "/admin/"
 <body>
 <div class="toolbar item-toolbar">
   <a id="back-to-list" href="../">← Back to list</a>
-  <button type="button" id="admin-logout" hidden>Log out</button>
 </div>
 <h1 class="page-heading">Admin</h1>
 
@@ -25,15 +24,18 @@ permalink: "/admin/"
     <label for="admin-password">Password</label>
     <input id="admin-password" name="password" type="password" autocomplete="current-password" required>
   </div>
-  <div class="submission-submit-wrap">
+  <div class="admin-auth-wrap">
     <button type="submit" id="admin-login-submit" class="suggestion-action submission-submit">Sign in</button>
     <span id="admin-login-status" class="rating-summary" role="status" aria-live="polite"></span>
   </div>
 </form>
 
-<div class="admin-section" id="admin-dashboard" hidden>
+<div class="admin-auth-wrap" id="admin-session-bar" hidden>
+  <button type="button" id="admin-logout" class="suggestion-action submission-submit">Log out</button>
   <span id="admin-status" class="rating-summary" role="status" aria-live="polite"></span>
+</div>
 
+<div class="admin-section" id="admin-dashboard" hidden>
   <h2 class="admin-section-heading">Video Submissions &amp; Edits</h2>
   <div id="submissions-list"></div>
 
@@ -49,11 +51,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const loginForm = document.getElementById("admin-login-form");
   const loginStatus = document.getElementById("admin-login-status");
+  const sessionBar = document.getElementById("admin-session-bar");
   const logoutBtn = document.getElementById("admin-logout");
   const dashboard = document.getElementById("admin-dashboard");
   const adminStatus = document.getElementById("admin-status");
   const submissionsList = document.getElementById("submissions-list");
   const duplicatesList = document.getElementById("duplicates-list");
+
+  function setSignedInState(signedIn) {
+    loginForm.hidden = signedIn;
+    sessionBar.hidden = !signedIn;
+    dashboard.hidden = !signedIn;
+  }
 
   function makeSelect(name, label, options, value) {
     const select = document.createElement("select");
@@ -173,7 +182,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Accept failed.");
-        card.nextElementSibling?.tagName === "HR" && card.nextElementSibling.remove();
+        if (card.nextElementSibling?.tagName === "HR") card.nextElementSibling.remove();
         card.remove();
       } catch (err) {
         rowStatus.textContent = err.message || "Accept failed.";
@@ -193,7 +202,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Reject failed.");
-        card.nextElementSibling?.tagName === "HR" && card.nextElementSibling.remove();
+        if (card.nextElementSibling?.tagName === "HR") card.nextElementSibling.remove();
         card.remove();
       } catch (err) {
         rowStatus.textContent = err.message || "Reject failed.";
@@ -222,48 +231,49 @@ document.addEventListener("DOMContentLoaded", () => {
     card.className = "admin-card";
     card.dataset.id = dup.id;
 
-    const urls = [
-      { label: "Item URL", url: dup.originalUrl || "" },
-      { label: "Reported Duplicate URL", url: dup.duplicateUrl || "" }
-    ];
+    const itemTitleLine = document.createElement("div");
+    itemTitleLine.className = "admin-dup-title";
+    itemTitleLine.textContent = `Video Title: ${dup.title || dup.slug || "(unknown)"}`;
 
-    urls.forEach(({ label, url }) => {
-      const row = document.createElement("div");
-      row.className = "admin-dup-row";
-      const link = document.createElement("a");
-      link.href = url || "#";
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = `${label}: ${url || "(none)"}`;
+    const dupTitleLine = document.createElement("div");
+    dupTitleLine.className = "admin-dup-title";
+    dupTitleLine.textContent = `Duplicate Video Title: ${dup.duplicateTitle || dup.duplicateUrl || "(none)"}`;
 
-      const removeBtn = document.createElement("button");
-      removeBtn.type = "button";
-      removeBtn.className = "admin-remove-btn";
-      removeBtn.textContent = "Remove";
-      removeBtn.disabled = !url;
-      removeBtn.addEventListener("click", async () => {
-        removeBtn.disabled = true;
-        try {
-          const res = await fetch(`${API_BASE}/admin/duplicates/${encodeURIComponent(dup.id)}/remove`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ url })
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Could not remove entry.");
-          card.nextElementSibling?.tagName === "HR" && card.nextElementSibling.remove();
-          card.remove();
-        } catch (err) {
-          removeBtn.disabled = false;
-          adminStatus.textContent = err.message || "Could not remove entry.";
-        }
-      });
+    const note = document.createElement("div");
+    note.className = "admin-dup-note";
+    note.textContent = "If videos are duplicates, please remove one of them with the Remove button on the video's page.";
 
-      row.append(link, removeBtn);
-      card.appendChild(row);
+    const actions = document.createElement("div");
+    actions.className = "admin-actions";
+
+    const dismissBtn = document.createElement("button");
+    dismissBtn.type = "button";
+    dismissBtn.className = "suggestion-action";
+    dismissBtn.textContent = "Dismiss";
+
+    const rowStatus = document.createElement("span");
+    rowStatus.className = "rating-summary";
+
+    dismissBtn.addEventListener("click", async () => {
+      dismissBtn.disabled = true;
+      rowStatus.textContent = "Dismissing...";
+      try {
+        const res = await fetch(`${API_BASE}/admin/duplicates/${encodeURIComponent(dup.id)}/dismiss`, {
+          method: "POST",
+          credentials: "include"
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Could not dismiss report.");
+        if (card.nextElementSibling?.tagName === "HR") card.nextElementSibling.remove();
+        card.remove();
+      } catch (err) {
+        dismissBtn.disabled = false;
+        rowStatus.textContent = err.message || "Could not dismiss report.";
+      }
     });
 
+    actions.append(dismissBtn, rowStatus);
+    card.append(itemTitleLine, dupTitleLine, note, actions);
     return card;
   }
 
@@ -271,17 +281,13 @@ document.addEventListener("DOMContentLoaded", () => {
     adminStatus.textContent = "Loading queue...";
     const res = await fetch(`${API_BASE}/admin/queue`, { credentials: "include", cache: "no-store" });
     if (res.status === 401) {
-      loginForm.hidden = false;
-      logoutBtn.hidden = true;
-      dashboard.hidden = true;
+      setSignedInState(false);
       return;
     }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not load queue.");
 
-    loginForm.hidden = true;
-    logoutBtn.hidden = false;
-    dashboard.hidden = false;
+    setSignedInState(true);
     adminStatus.textContent = "";
 
     submissionsList.replaceChildren();
@@ -291,7 +297,11 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       subs.forEach((item, idx) => {
         submissionsList.appendChild(renderSubmissionCard(item));
-        if (idx < subs.length - 1) submissionsList.appendChild(document.createElement("hr")).className = "admin-divider";
+        if (idx < subs.length - 1) {
+          const hr = document.createElement("hr");
+          hr.className = "admin-divider";
+          submissionsList.appendChild(hr);
+        }
       });
     }
 
@@ -302,7 +312,11 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       dups.forEach((dup, idx) => {
         duplicatesList.appendChild(renderDuplicateCard(dup));
-        if (idx < dups.length - 1) duplicatesList.appendChild(document.createElement("hr")).className = "admin-divider";
+        if (idx < dups.length - 1) {
+          const hr = document.createElement("hr");
+          hr.className = "admin-divider";
+          duplicatesList.appendChild(hr);
+        }
       });
     }
   }
@@ -330,9 +344,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   logoutBtn.addEventListener("click", async () => {
     await fetch(`${API_BASE}/admin/logout`, { method: "POST", credentials: "include" });
-    dashboard.hidden = true;
-    logoutBtn.hidden = true;
-    loginForm.hidden = false;
+    setSignedInState(false);
+    loginStatus.textContent = "";
   });
 
   loadQueue().catch((err) => {
