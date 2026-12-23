@@ -529,6 +529,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (editing) submitButton.disabled = isDup;
     }
 
+    function isValidYear(val) {
+      const s = String(val || "").trim();
+      return s === "" || s === "?" || /^\d{4}$/.test(s);
+    }
+
     function createSelect(fieldName, label, options, currentVal) {
       const select = document.createElement("select");
       select.className = "suggestion-field suggestion-select";
@@ -569,7 +574,6 @@ document.addEventListener("DOMContentLoaded", async () => {
           editor = document.createElement("input");
           editor.type = "text";
           editor.inputMode = "numeric";
-          editor.pattern = "\\d{4}";
           editor.maxLength = 4;
           editor.className = "suggestion-field suggestion-year";
           editor.dataset.field = field;
@@ -617,9 +621,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!editor) continue;
         const field = editor.dataset.field;
         const val = editor.value.trim();
-        if (field === "Year" && val && !/^\d{4}$/.test(val)) {
+        if (field === "Year" && !isValidYear(val)) {
           statusEl.classList.remove("is-duplicate-error");
-          statusEl.textContent = "Year must be a numeric value between 0000 and 9999.";
+          statusEl.textContent = "Year must be ?, blank, or a numeric value between 0000 and 9999.";
           editor.focus();
           return;
         }
