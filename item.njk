@@ -91,11 +91,6 @@ permalink: "/{{ item.slug }}/"
   </span>
   <span class="rating-summary" id="rating-status"></span>
   <span class="suggestion-widget" id="suggestion-widget" data-slug="{{ item.slug }}" data-title="{{ page_title }}">
-    <span class="duplicate-report-wrap" id="duplicate-report-wrap">
-      <input type="text" id="duplicate-url-input" class="duplicate-url-input" placeholder="Title of Duplicate Video" aria-label="Title of Duplicate Video" hidden>
-      <button type="button" class="suggestion-action duplicate-btn" id="duplicate-report-btn">Report Duplicate</button>
-    </span>
-
     <button type="button" class="suggestion-action" id="toggle-sensitive-btn" aria-pressed="false" aria-label="Hide Win/Loss, Pin?, and Last Period" title="Toggle Win/Loss, Pin?, and Last Period">
       <svg class="ui-icon eye-icon-open" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M1.5 12s3.8-7 10.5-7 10.5 7 10.5 7-3.8 7-10.5 7S1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
@@ -157,7 +152,7 @@ permalink: "/{{ item.slug }}/"
         {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
           {% set display_key = "Last Period" if key == "Last Round" else ("YouTube Link" if key == "Video" else key) %}
           {% set is_sensitive = key in ["Win / Loss", "Pin?", "Last Round", "Last Period"] %}
-          {% set is_readonly_edit = key in ["Date Added", "Quality"] %}
+          {% set is_readonly_edit = key in ["Date Added"] %}
           <tr{% if is_sensitive %} data-sensitive-row="1"{% endif %}>
             <th>{{ display_key }}</th>
             {% if key == "Video" %}
@@ -165,7 +160,7 @@ permalink: "/{{ item.slug }}/"
                 {% if value %}<a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>{% endif %}
               </td>
             {% elseif key == "Quality" %}
-              <td data-suggest-field="{{ key }}" data-suggest-value="{{ video_quality }}" data-readonly-edit="1">{{ video_quality }}</td>
+              <td data-suggest-field="{{ key }}" data-suggest-value="{{ video_quality }}">{{ video_quality }}</td>
             {% else %}
               <td data-suggest-field="{{ key }}" data-suggest-value="{{ value }}"{% if is_readonly_edit %} data-readonly-edit="1"{% endif %}>{{ value }}</td>
             {% endif %}
@@ -175,11 +170,17 @@ permalink: "/{{ item.slug }}/"
       {% if not has_quality_col and video_quality %}
         <tr>
           <th>Quality</th>
-          <td data-suggest-field="Quality" data-suggest-value="{{ video_quality }}" data-readonly-edit="1">{{ video_quality }}</td>
+          <td data-suggest-field="Quality" data-suggest-value="{{ video_quality }}">{{ video_quality }}</td>
         </tr>
       {% endif %}
     </tbody>
   </table>
+</div>
+
+<div class="duplicate-footer" id="duplicate-report-wrap">
+  <input type="text" id="duplicate-url-input" class="duplicate-url-input" placeholder="Title of Duplicate Video" aria-label="Title of Duplicate Video" hidden>
+  <button type="button" class="suggestion-action duplicate-btn" id="duplicate-report-btn">Report Duplicate</button>
+  <span class="rating-summary" id="duplicate-status" role="status" aria-live="polite"></span>
 </div>
 
 <script>
@@ -252,6 +253,7 @@ function findDuplicateEntry(entries, candidateUrl, ignoreId = "", ignoreSec = nu
 document.addEventListener("DOMContentLoaded", async () => {
   const currentSlug = {{ item.slug | dump | safe }};
   const currentUrl = {{ (item.Video or "") | dump | safe }};
+  const currentVideoTitle = {{ (item["Video Title"] or "") | dump | safe }};
   const currentYtId = extractYouTubeId(currentUrl);
   const currentSec = parseTimestampSeconds(currentUrl);
   const dbEntries = buildDbEntries(WR_DB_URLS);
@@ -480,6 +482,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const honeypot = document.getElementById("suggestion-website");
     const dupBtn = document.getElementById("duplicate-report-btn");
     const dupInput = document.getElementById("duplicate-url-input");
+    const dupStatusEl = document.getElementById("duplicate-status");
     const pencilMarkup = submitButton.innerHTML;
     const cells = Array.from(document.querySelectorAll("#detail-table [data-suggest-field]"));
     const originalMarkup = new Map(cells.map((cell) => [cell, cell.innerHTML]));
@@ -497,6 +500,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (removeVideoBtn) {
       removeVideoBtn.addEventListener("click", async () => {
+        if (!window.confirm("Are you sure you want to delete this video from the database?")) {
+          return;
+        }
         removeVideoBtn.disabled = true;
         statusEl.classList.remove("is-duplicate-error");
         statusEl.textContent = "Removing from wr.csv...";
@@ -569,6 +575,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           editor.dataset.field = field;
           editor.setAttribute("aria-label", label);
           editor.value = val;
+        } else if (field === "Quality") {
+          editor = document.createElement("input");
+          editor.type = "text";
+          editor.className = "suggestion-field suggestion-quality";
+          editor.dataset.field = field;
+          editor.setAttribute("aria-label", label);
+          editor.value = val;
         } else {
           editor = document.createElement("textarea");
           editor.className = "suggestion-field";
@@ -594,7 +607,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     submitButton.addEventListener("click", async () => {
       if (!editing) { openSuggestionEditor(); return; }
-      const fields = {};
+      const fields = {
+        "Video Title": currentVideoTitle,
+        Quality: {{ video_quality | dump | safe }}
+      };
       let dupConflict = false;
       for (const cell of cells) {
         const editor = cell.querySelector(".suggestion-field");
@@ -620,7 +636,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         const response = await fetch(`${API_BASE}/suggestions`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ slug: suggestionWidget.dataset.slug, title: suggestionWidget.dataset.title, fields, website: honeypot.value })
+          body: JSON.stringify({
+            slug: suggestionWidget.dataset.slug,
+            title: suggestionWidget.dataset.title,
+            videoTitle: currentVideoTitle,
+            quality: fields.Quality || "",
+            fields,
+            website: honeypot.value
+          })
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not submit suggested changes.");
@@ -656,8 +679,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!duplicateTitle) { dupInput.focus(); return; }
         if (dupStatusTimer !== null) { window.clearTimeout(dupStatusTimer); dupStatusTimer = null; }
         dupBtn.disabled = true;
-        statusEl.classList.remove("is-duplicate-error");
-        statusEl.textContent = "Submitting...";
+        if (dupStatusEl) dupStatusEl.textContent = "Submitting...";
         try {
           const response = await fetch(`${API_BASE}/duplicates`, {
             method: "POST",
@@ -676,13 +698,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           dupInput.hidden = true;
           dupExpanded = false;
           dupBtn.textContent = "Report Duplicate";
-          statusEl.textContent = "Duplicate reported for review.";
+          if (dupStatusEl) dupStatusEl.textContent = "Duplicate reported for review.";
           dupStatusTimer = window.setTimeout(() => {
-            if (statusEl.textContent === "Duplicate reported for review.") statusEl.textContent = "";
+            if (dupStatusEl && dupStatusEl.textContent === "Duplicate reported for review.") dupStatusEl.textContent = "";
             dupStatusTimer = null;
           }, 2500);
         } catch (error) {
-          statusEl.textContent = error.message || "Could not report duplicate.";
+          if (dupStatusEl) dupStatusEl.textContent = error.message || "Could not report duplicate.";
         } finally {
           dupBtn.disabled = false;
         }
