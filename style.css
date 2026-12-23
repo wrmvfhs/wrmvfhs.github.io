@@ -169,6 +169,16 @@ button:disabled {
   align-items: center;
   gap: 6px;
 }
+.duplicate-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 960px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
 .duplicate-url-input {
   width: 210px;
   padding: 4px 6px;
@@ -277,6 +287,12 @@ select.suggestion-field {
 input.suggestion-field.suggestion-year {
   display: inline-block;
   width: 92px;
+  min-height: 30px;
+}
+input.suggestion-field.suggestion-quality {
+  display: block;
+  width: 100%;
+  max-width: 240px;
   min-height: 30px;
 }
 .suggestion-honeypot {
