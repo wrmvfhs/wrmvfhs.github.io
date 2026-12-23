@@ -43,6 +43,14 @@ function utf8ToBase64(text) {
   return btoa(bin);
 }
 
+function encodeRepoPath(repoPath) {
+  return String(repoPath || "")
+    .split("/")
+    .filter(Boolean)
+    .map(encodeURIComponent)
+    .join("/");
+}
+
 function parseCookies(cookieHeader) {
   const out = {};
   if (!cookieHeader) return out;
@@ -192,12 +200,13 @@ async function fetchCsvFromGitHub(env) {
   const owner = env.GITHUB_OWNER;
   const repo = env.GITHUB_REPO;
   const branch = env.GITHUB_BRANCH || "main";
-  const csvPath = env.CSV_PATH || "wr.csv";
+  const csvPath = env.CSV_PATH || "_data/wr.csv";
   if (!env.GITHUB_TOKEN || !owner || !repo) {
     throw new Error("GitHub integration is not configured on the Worker.");
   }
+  const encodedPath = encodeRepoPath(csvPath);
   const res = await fetch(
-    `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURIComponent(csvPath)}?ref=${encodeURIComponent(branch)}`,
+    `https://api.github.com/repos/${owner}/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`,
     {
       headers: {
         "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
@@ -215,9 +224,10 @@ async function writeCsvToGitHub(env, content, sha, message) {
   const owner = env.GITHUB_OWNER;
   const repo = env.GITHUB_REPO;
   const branch = env.GITHUB_BRANCH || "main";
-  const csvPath = env.CSV_PATH || "wr.csv";
+  const csvPath = env.CSV_PATH || "_data/wr.csv";
+  const encodedPath = encodeRepoPath(csvPath);
   const res = await fetch(
-    `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURIComponent(csvPath)}`,
+    `https://api.github.com/repos/${owner}/${repo}/contents/${encodedPath}`,
     {
       method: "PUT",
       headers: {
@@ -425,8 +435,6 @@ export default {
           const target = rows.find((r) => r.slug === subRow.slug);
           if (!target) return jsonResponse({ error: "Row not found in wr.csv" }, 404, origin, allowedOrigin);
           target.Video = edited.Video ?? target.Video;
-          target["Video Title"] = edited["Video Title"] ?? target["Video Title"];
-          target.Quality = edited.Quality ?? target.Quality;
           target["Win / Loss"] = edited["Win / Loss"] ?? target["Win / Loss"];
           target["Pin?"] = edited["Pin?"] ?? target["Pin?"];
           target["Last Period"] = edited["Last Period"] ?? target["Last Period"];
