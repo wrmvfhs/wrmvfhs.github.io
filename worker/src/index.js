@@ -29,6 +29,20 @@ async function sha256Hex(input) {
     .join("");
 }
 
+function base64ToUtf8(b64) {
+  const bin = atob(String(b64 || "").replace(/\s+/g, ""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function utf8ToBase64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
 function parseCookies(cookieHeader) {
   const out = {};
   if (!cookieHeader) return out;
@@ -47,16 +61,12 @@ function getConfiguredAdmins(env) {
       const parsed = JSON.parse(env.ADMIN_USERS_JSON);
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         for (const [user, pass] of Object.entries(parsed)) {
-          if (typeof user === "string" && typeof pass === "string" && user.length > 0) {
-            admins.set(user, pass);
-          }
+          if (typeof user === "string" && typeof pass === "string" && user.length > 0) admins.set(user, pass);
         }
       }
     } catch {}
   }
-  if (env.ADMIN_USER && typeof env.ADMIN_PASSWORD === "string") {
-    admins.set(env.ADMIN_USER, env.ADMIN_PASSWORD);
-  }
+  if (env.ADMIN_USER && typeof env.ADMIN_PASSWORD === "string") admins.set(env.ADMIN_USER, env.ADMIN_PASSWORD);
   return admins;
 }
 
@@ -85,7 +95,7 @@ function escapeCsvCell(val) {
 }
 
 function parseCsv(text) {
-  const lines = text.replace(/\r\n/g, "\n").split("\n").filter((l) => l.trim() !== "");
+  const lines = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").split("\n").filter((l) => l.trim() !== "");
   const headers = parseCsvLine(lines[0] || "");
   const rows = lines.slice(1).map((line) => {
     const values = parseCsvLine(line);
@@ -183,6 +193,9 @@ async function fetchCsvFromGitHub(env) {
   const repo = env.GITHUB_REPO;
   const branch = env.GITHUB_BRANCH || "main";
   const csvPath = env.CSV_PATH || "wr.csv";
+  if (!env.GITHUB_TOKEN || !owner || !repo) {
+    throw new Error("GitHub integration is not configured on the Worker.");
+  }
   const res = await fetch(
     `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURIComponent(csvPath)}?ref=${encodeURIComponent(branch)}`,
     {
@@ -195,8 +208,7 @@ async function fetchCsvFromGitHub(env) {
   );
   if (!res.ok) throw new Error(`GitHub read failed (${res.status})`);
   const data = await res.json();
-  const content = atob(String(data.content || "").replace(/\n/g, ""));
-  return { sha: data.sha, content };
+  return { sha: data.sha, content: base64ToUtf8(data.content || "") };
 }
 
 async function writeCsvToGitHub(env, content, sha, message) {
@@ -204,9 +216,6 @@ async function writeCsvToGitHub(env, content, sha, message) {
   const repo = env.GITHUB_REPO;
   const branch = env.GITHUB_BRANCH || "main";
   const csvPath = env.CSV_PATH || "wr.csv";
-  const bytes = new TextEncoder().encode(content);
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
   const res = await fetch(
     `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURIComponent(csvPath)}`,
     {
@@ -217,7 +226,7 @@ async function writeCsvToGitHub(env, content, sha, message) {
         "Content-Type": "application/json",
         "User-Agent": "wr-ratings-worker"
       },
-      body: JSON.stringify({ message, content: btoa(binary), sha, branch })
+      body: JSON.stringify({ message, content: utf8ToBase64(content), sha, branch })
     }
   );
   if (!res.ok) throw new Error(`GitHub write failed (${res.status})`);
@@ -280,8 +289,8 @@ export default {
       const slug = String(body?.slug || "").trim();
       const title = String(body?.title || "").trim();
       const originalUrl = String(body?.originalUrl || "").trim();
-      const duplicateUrl = String(body?.duplicateUrl || "").trim();
-      if (!/^[A-Za-z0-9_-]{1,120}$/.test(slug) || !duplicateUrl || duplicateUrl.length > 1500) {
+      const duplicateTitle = String(body?.duplicateTitle || body?.duplicateUrl || "").trim();
+      if (!/^[A-Za-z0-9_-]{1,120}$/.test(slug) || !duplicateTitle || duplicateTitle.length > 1500) {
         return jsonResponse({ error: "Invalid duplicate report" }, 400, origin, allowedOrigin);
       }
       const rateErr = await enforceRateLimit(request, env, origin, allowedOrigin);
@@ -289,11 +298,11 @@ export default {
       const id = crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO admin_submissions (id, kind, slug, payload_json, status, created_at) VALUES (?, 'duplicate', ?, ?, 'pending', ?)`
-      ).bind(id, slug, JSON.stringify({ originalUrl, duplicateUrl, title }), Date.now()).run();
+      ).bind(id, slug, JSON.stringify({ originalUrl, duplicateTitle, title }), Date.now()).run();
       await sendResendEmail(
         env,
         `Duplicate video report: ${title || slug}`,
-        [`Original URL: ${originalUrl || "(none)"}`, `Duplicate URL: ${duplicateUrl}`].join("\n")
+        [`Video Title: ${title || slug}`, `Duplicate Video Title: ${duplicateTitle}`].join("\n")
       );
       return jsonResponse({ ok: true }, 200, origin, allowedOrigin);
     }
@@ -366,6 +375,10 @@ export default {
       }
     }
 
+    if (request.method === "GET" && path === "/admin/session") {
+      return jsonResponse({ authenticated: true }, 200, origin, allowedOrigin);
+    }
+
     if (request.method === "GET" && path === "/admin/queue") {
       const { results } = await env.DB.prepare(
         `SELECT id, kind, slug, payload_json FROM admin_submissions WHERE status = 'pending' ORDER BY created_at ASC`
@@ -375,7 +388,12 @@ export default {
       for (const row of results || []) {
         const payload = JSON.parse(row.payload_json || "{}");
         if (row.kind === "duplicate") {
-          duplicates.push({ id: row.id, slug: row.slug, originalUrl: payload.originalUrl || "", duplicateUrl: payload.duplicateUrl || "" });
+          duplicates.push({
+            id: row.id,
+            slug: row.slug,
+            title: payload.title || "",
+            duplicateTitle: payload.duplicateTitle || payload.duplicateUrl || ""
+          });
         } else {
           submissions.push({ id: row.id, kind: row.kind, slug: row.slug, fields: payload.fields || {} });
         }
@@ -390,67 +408,80 @@ export default {
     }
 
     if (request.method === "POST" && path.endsWith("/accept") && path.startsWith("/admin/submissions/")) {
-      const id = path.slice("/admin/submissions/".length, -"/accept".length);
-      const { body, errorResponse } = await readJsonBody(request, origin, allowedOrigin);
-      if (errorResponse) return errorResponse;
-      const subRow = await env.DB.prepare(`SELECT kind, slug, payload_json FROM admin_submissions WHERE id = ?`).bind(id).first();
-      if (!subRow) return jsonResponse({ error: "Not found" }, 404, origin, allowedOrigin);
+      try {
+        const id = path.slice("/admin/submissions/".length, -"/accept".length);
+        const { body, errorResponse } = await readJsonBody(request, origin, allowedOrigin);
+        if (errorResponse) return errorResponse;
+        const subRow = await env.DB.prepare(`SELECT kind, slug, payload_json FROM admin_submissions WHERE id = ?`).bind(id).first();
+        if (!subRow) return jsonResponse({ error: "Not found" }, 404, origin, allowedOrigin);
 
-      const originalPayload = JSON.parse(subRow.payload_json || "{}");
-      const origFields = originalPayload.fields || {};
-      const edited = body?.fields || {};
-      const { sha, content } = await fetchCsvFromGitHub(env);
-      const { headers, rows } = parseCsv(content);
+        const originalPayload = JSON.parse(subRow.payload_json || "{}");
+        const origFields = originalPayload.fields || {};
+        const edited = body?.fields || {};
+        const { sha, content } = await fetchCsvFromGitHub(env);
+        const { headers, rows } = parseCsv(content);
 
-      if (subRow.kind === "edit") {
-        const target = rows.find((r) => r.slug === subRow.slug);
-        if (!target) return jsonResponse({ error: "Row not found in wr.csv" }, 404, origin, allowedOrigin);
-        target.Video = edited.Video ?? target.Video;
-        target["Video Title"] = edited["Video Title"] ?? target["Video Title"];
-        target.Quality = edited.Quality ?? target.Quality;
-        target["Win / Loss"] = edited["Win / Loss"] ?? target["Win / Loss"];
-        target["Pin?"] = edited["Pin?"] ?? target["Pin?"];
-        target["Last Period"] = edited["Last Period"] ?? target["Last Period"];
-        target.Year = edited.Year ?? target.Year;
-        // Date Added intentionally preserved on edits
-      } else {
-        const ytId = extractYouTubeId(edited.Video || "");
-        const slug = ytId || crypto.randomUUID().slice(0, 8);
-        const newRow = {};
-        for (const h of headers) newRow[h] = "?";
-        newRow.slug = slug;
-        newRow.Video = edited.Video || "";
-        newRow["Video Title"] = edited["Video Title"] || "";
-        newRow.Quality = edited.Quality || "";
-        newRow["Win / Loss"] = edited["Win / Loss"] || "?";
-        newRow["Pin?"] = edited["Pin?"] || "?";
-        newRow["Last Period"] = edited["Last Period"] || "?";
-        newRow.Year = edited.Year || "";
-        newRow["Date Added"] = origFields["Date Added"] || formatTodayDate();
-        rows.push(newRow);
+        if (subRow.kind === "edit") {
+          const target = rows.find((r) => r.slug === subRow.slug);
+          if (!target) return jsonResponse({ error: "Row not found in wr.csv" }, 404, origin, allowedOrigin);
+          target.Video = edited.Video ?? target.Video;
+          target["Video Title"] = edited["Video Title"] ?? target["Video Title"];
+          target.Quality = edited.Quality ?? target.Quality;
+          target["Win / Loss"] = edited["Win / Loss"] ?? target["Win / Loss"];
+          target["Pin?"] = edited["Pin?"] ?? target["Pin?"];
+          target["Last Period"] = edited["Last Period"] ?? target["Last Period"];
+          target.Year = edited.Year ?? target.Year;
+        } else {
+          const ytId = extractYouTubeId(edited.Video || "");
+          const slug = ytId || crypto.randomUUID().slice(0, 8);
+          const newRow = {};
+          for (const h of headers) newRow[h] = "?";
+          newRow.slug = slug;
+          newRow.Video = edited.Video || "";
+          newRow["Video Title"] = edited["Video Title"] || "";
+          newRow.Quality = edited.Quality || "";
+          newRow["Win / Loss"] = edited["Win / Loss"] || "?";
+          newRow["Pin?"] = edited["Pin?"] || "?";
+          newRow["Last Period"] = edited["Last Period"] || "?";
+          newRow.Year = edited.Year || "";
+          newRow["Date Added"] = origFields["Date Added"] || formatTodayDate();
+          rows.push(newRow);
+        }
+
+        await writeCsvToGitHub(env, serializeCsv(headers, rows), sha, `Admin accept ${subRow.kind}: ${id}`);
+        await env.DB.prepare(`UPDATE admin_submissions SET status = 'accepted' WHERE id = ?`).bind(id).run();
+        return jsonResponse({ ok: true }, 200, origin, allowedOrigin);
+      } catch (err) {
+        return jsonResponse({ error: err?.message || "Could not accept submission." }, 500, origin, allowedOrigin);
       }
+    }
 
-      await writeCsvToGitHub(env, serializeCsv(headers, rows), sha, `Admin accept ${subRow.kind}: ${id}`);
-      await env.DB.prepare(`UPDATE admin_submissions SET status = 'accepted' WHERE id = ?`).bind(id).run();
+    if (request.method === "POST" && path.endsWith("/dismiss") && path.startsWith("/admin/duplicates/")) {
+      const id = path.slice("/admin/duplicates/".length, -"/dismiss".length);
+      await env.DB.prepare(`UPDATE admin_submissions SET status = 'resolved' WHERE id = ?`).bind(id).run();
       return jsonResponse({ ok: true }, 200, origin, allowedOrigin);
     }
 
-    if (request.method === "POST" && path.endsWith("/remove") && path.startsWith("/admin/duplicates/")) {
-      const id = path.slice("/admin/duplicates/".length, -"/remove".length);
-      const { body, errorResponse } = await readJsonBody(request, origin, allowedOrigin);
-      if (errorResponse) return errorResponse;
-      const targetUrl = String(body?.url || "").trim();
-      const targetId = extractYouTubeId(targetUrl);
-      const { sha, content } = await fetchCsvFromGitHub(env);
-      const { headers, rows } = parseCsv(content);
-      const remaining = rows.filter((r) => {
-        if (targetUrl && r.Video.trim() === targetUrl) return false;
-        if (targetId && extractYouTubeId(r.Video) === targetId) return false;
-        return true;
-      });
-      await writeCsvToGitHub(env, serializeCsv(headers, remaining), sha, `Admin remove duplicate: ${id}`);
-      await env.DB.prepare(`UPDATE admin_submissions SET status = 'resolved' WHERE id = ?`).bind(id).run();
-      return jsonResponse({ ok: true }, 200, origin, allowedOrigin);
+    if (request.method === "POST" && path === "/admin/videos/remove") {
+      try {
+        const { body, errorResponse } = await readJsonBody(request, origin, allowedOrigin);
+        if (errorResponse) return errorResponse;
+        const slug = String(body?.slug || "").trim();
+        const videoUrl = String(body?.videoUrl || "").trim();
+        const targetId = extractYouTubeId(videoUrl);
+        const { sha, content } = await fetchCsvFromGitHub(env);
+        const { headers, rows } = parseCsv(content);
+        const remaining = rows.filter((r) => {
+          if (slug && r.slug === slug) return false;
+          if (videoUrl && (r.Video || "").trim() === videoUrl) return false;
+          if (targetId && extractYouTubeId(r.Video) === targetId) return false;
+          return true;
+        });
+        await writeCsvToGitHub(env, serializeCsv(headers, remaining), sha, `Admin remove video: ${slug || targetId}`);
+        return jsonResponse({ ok: true }, 200, origin, allowedOrigin);
+      } catch (err) {
+        return jsonResponse({ error: err?.message || "Could not remove video." }, 500, origin, allowedOrigin);
+      }
     }
 
     if (request.method === "POST" && path === "/vote") {
