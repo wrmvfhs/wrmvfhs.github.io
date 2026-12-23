@@ -1,4 +1,5 @@
 import csv
+from datetime import datetime
 import html
 import json
 import os
@@ -30,8 +31,15 @@ def clean_year(raw: str | None) -> str:
     if not raw:
         return ""
     text = str(raw).strip()
+    if text == "?":
+        return "?"
     m = re.search(r"\b(19\d{2}|20\d{2})\b", text)
     return m.group(1) if m else ""
+
+
+def format_today_date() -> str:
+    now = datetime.now()
+    return f"{now.month}/{now.day}/{now.year % 100:02d}"
 
 
 def extract_yt_id(url: str) -> str | None:
@@ -260,11 +268,13 @@ def extract_year_from_info(info: dict) -> str:
         val = info.get(key)
         if isinstance(val, str) and len(val) >= 4:
             year = clean_year(val[:4])
-            if year:
+            if year and year != "?":
                 return year
     release_year = info.get("release_year")
     if isinstance(release_year, int):
-        return clean_year(str(release_year))
+        year = clean_year(str(release_year))
+        if year and year != "?":
+            return year
     return ""
 
 
@@ -336,7 +346,7 @@ def main():
             title_by_id[yt_id] = t
         if q and q != "?" and yt_id not in quality_by_id:
             quality_by_id[yt_id] = q
-        if y and yt_id not in year_by_id:
+        if y and y != "?" and yt_id not in year_by_id:
             year_by_id[yt_id] = y
 
     unique_ids: list[str] = []
@@ -347,14 +357,22 @@ def main():
             seen_ids.add(yt_id)
             unique_ids.append(yt_id)
 
+    blank_year_ids: set[str] = set()
+    for row in rows:
+        raw_year = (row.get("Year") or "").strip()
+        if raw_year == "":
+            yt_id = extract_yt_id(row.get("Video", ""))
+            if yt_id:
+                blank_year_ids.add(yt_id)
+
     missing_titles = [yt_id for yt_id in unique_ids if not title_by_id.get(yt_id)]
     missing_qualities = [yt_id for yt_id in unique_ids if not quality_by_id.get(yt_id)]
-    missing_years = [yt_id for yt_id in unique_ids if not year_by_id.get(yt_id)]
+    missing_years = [yt_id for yt_id in unique_ids if yt_id in blank_year_ids and not year_by_id.get(yt_id)]
     print(
         f"Rows: {len(rows)} | Unique videos: {len(unique_ids)} | "
         f"Missing titles: {len(missing_titles)} | "
         f"Missing qualities: {len(missing_qualities)} | "
-        f"Missing years: {len(missing_years)}"
+        f"Blank years to fetch: {len(missing_years)}"
     )
 
     for idx, yt_id in enumerate(missing_titles, 1):
@@ -381,10 +399,11 @@ def main():
         if idx < len(ytdlp_needed):
             time.sleep(random.uniform(0.3, 0.7))
 
-    for col in ("slug", "Video Title", "Quality", "Year"):
+    for col in ("slug", "Video Title", "Quality", "Year", "Date Added"):
         if col not in fieldnames:
             fieldnames.append(col)
 
+    today_str = format_today_date()
     seen_slugs: set[str] = set()
     for idx, row in enumerate(rows, 1):
         url = (row.get("Video") or "").strip()
@@ -403,11 +422,19 @@ def main():
         title = clean_title(row.get("Video Title")) or (title_by_id.get(yt_id) if yt_id else "") or ""
         raw_quality = (row.get("Quality") or "").strip()
         quality = raw_quality if (raw_quality and raw_quality != "?") else (quality_by_id.get(yt_id) if yt_id else "") or raw_quality
-        year = clean_year(row.get("Year")) or (year_by_id.get(yt_id) if yt_id else "") or (row.get("Year") or "").strip()
+
+        raw_year = (row.get("Year") or "").strip()
+        if raw_year == "?":
+            year = "?"
+        else:
+            year = clean_year(raw_year) or (year_by_id.get(yt_id) if yt_id else "") or raw_year
+
+        date_added = (row.get("Date Added") or "").strip() or today_str
 
         row["Video Title"] = title
         row["Quality"] = quality
         row["Year"] = year
+        row["Date Added"] = date_added
 
     with open(CSV_PATH, "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
