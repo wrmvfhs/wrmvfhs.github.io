@@ -3,7 +3,6 @@ main = "src/index.js"
 compatibility_date = "2026-01-01"
 
 [vars]
-ADMIN_USERS_JSON = "{\"veryscared\":\"wrestlemiracle\",\"bob\":\"change-me-2\"}"
 ALLOWED_ORIGIN = "https://wrmvfhs.github.io"
 CSV_PATH = "wr.csv"
 GITHUB_BRANCH = "main"
