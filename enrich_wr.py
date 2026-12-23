@@ -28,6 +28,14 @@ def clean_title(raw: str | None) -> str:
     return text
 
 
+def clean_year(raw: str | None) -> str:
+    if not raw:
+        return ""
+    text = str(raw).strip()
+    m = re.search(r"\b(19\d{2}|20\d{2})\b", text)
+    return m.group(1) if m else ""
+
+
 def extract_yt_id(url: str) -> str | None:
     if not url:
         return None
@@ -227,7 +235,7 @@ def format_quality_label(height: int | None) -> str:
     return f"{height}p"
 
 
-def fetch_quality_ytdlp(yt_id: str) -> str:
+def fetch_ytdlp_info(yt_id: str) -> dict:
     url = f"https://www.youtube.com/watch?v={yt_id}"
     try:
         proc = subprocess.run(
@@ -237,22 +245,48 @@ def fetch_quality_ytdlp(yt_id: str) -> str:
             timeout=30,
         )
         if proc.returncode != 0 or not proc.stdout:
-            return ""
-        info = json.loads(proc.stdout)
-        heights = []
-        for fmt in info.get("formats") or []:
-            vcodec = fmt.get("vcodec")
-            h = fmt.get("height")
-            if vcodec and vcodec != "none" and isinstance(h, (int, float)) and h > 0:
-                heights.append(int(h))
-        if heights:
-            return format_quality_label(max(heights))
-        h_top = info.get("height")
-        if isinstance(h_top, (int, float)) and h_top > 0:
-            return format_quality_label(int(h_top))
+            return {}
+        return json.loads(proc.stdout)
     except Exception:
-        return ""
+        return {}
+
+
+def extract_quality_from_info(info: dict) -> str:
+    heights = []
+    for fmt in info.get("formats") or []:
+        vcodec = fmt.get("vcodec")
+        h = fmt.get("height")
+        if vcodec and vcodec != "none" and isinstance(h, (int, float)) and h > 0:
+            heights.append(int(h))
+    if heights:
+        return format_quality_label(max(heights))
+    h_top = info.get("height")
+    if isinstance(h_top, (int, float)) and h_top > 0:
+        return format_quality_label(int(h_top))
     return ""
+
+
+def extract_year_from_info(info: dict) -> str:
+    for key in ("upload_date", "release_date"):
+        val = info.get(key)
+        if isinstance(val, str) and len(val) >= 4:
+            year = clean_year(val[:4])
+            if year:
+                return year
+    release_year = info.get("release_year")
+    if isinstance(release_year, int):
+        return clean_year(str(release_year))
+    return ""
+
+
+def fetch_quality_ytdlp(yt_id: str) -> str:
+    info = fetch_ytdlp_info(yt_id)
+    return extract_quality_from_info(info) if info else ""
+
+
+def fetch_year_ytdlp(yt_id: str) -> str:
+    info = fetch_ytdlp_info(yt_id)
+    return extract_year_from_info(info) if info else ""
 
 
 def load_cache_rows(path: str) -> list[dict[str, str]]:
@@ -330,6 +364,7 @@ def main():
             "slug": (r.get("slug") or "").strip(),
             "Video Title": clean_title(r.get("Video Title")),
             "Quality": (r.get("Quality") or "").strip(),
+            "Year": clean_year(r.get("Year")),
         }
         if sig and sig not in by_sig:
             by_sig[sig] = entry
@@ -341,9 +376,10 @@ def main():
         raw_fieldnames = list(reader.fieldnames or [])
         raw_rows = [dict(r) for r in reader]
 
-    # Collect unique video IDs that still lack a title or quality
+    # Collect unique video IDs that still lack a title, quality, or year
     title_by_id: dict[str, str] = {}
     quality_by_id: dict[str, str] = {}
+    year_by_id: dict[str, str] = {}
     for entry in list(by_yt_id.values()) + list(by_sig.values()):
         yt_id = extract_yt_id(entry.get("Video", ""))
         if not yt_id:
@@ -352,6 +388,8 @@ def main():
             title_by_id[yt_id] = entry["Video Title"]
         if entry.get("Quality") and yt_id not in quality_by_id:
             quality_by_id[yt_id] = entry["Quality"]
+        if entry.get("Year") and yt_id not in year_by_id:
+            year_by_id[yt_id] = entry["Year"]
 
     unique_ids: list[str] = []
     seen_ids: set[str] = set()
@@ -363,10 +401,12 @@ def main():
 
     missing_titles = [yt_id for yt_id in unique_ids if not title_by_id.get(yt_id)]
     missing_qualities = [yt_id for yt_id in unique_ids if not quality_by_id.get(yt_id)]
+    missing_years = [yt_id for yt_id in unique_ids if not year_by_id.get(yt_id)]
     print(
         f"Raw rows: {len(raw_rows)} | Unique videos: {len(unique_ids)} | "
         f"New titles to fetch: {len(missing_titles)} | "
-        f"New qualities to fetch: {len(missing_qualities)}"
+        f"New qualities to fetch: {len(missing_qualities)} | "
+        f"New years to fetch: {len(missing_years)}"
     )
 
     for idx, yt_id in enumerate(missing_titles, 1):
@@ -377,16 +417,24 @@ def main():
         if idx < len(missing_titles):
             time.sleep(random.uniform(0.3, 0.7))
 
-    for idx, yt_id in enumerate(missing_qualities, 1):
-        q = fetch_quality_ytdlp(yt_id)
-        if q:
-            quality_by_id[yt_id] = q
-        print(f"[Quality {idx}/{len(missing_qualities)}] {yt_id} -> {q or 'unavailable'}")
-        if idx < len(missing_qualities):
+    ytdlp_needed = list(dict.fromkeys(missing_qualities + missing_years))
+    for idx, yt_id in enumerate(ytdlp_needed, 1):
+        info = fetch_ytdlp_info(yt_id)
+        if yt_id in missing_qualities:
+            q = extract_quality_from_info(info) if info else ""
+            if q:
+                quality_by_id[yt_id] = q
+            print(f"[Quality] {yt_id} -> {q or 'unavailable'}")
+        if yt_id in missing_years:
+            y = extract_year_from_info(info) if info else ""
+            if y:
+                year_by_id[yt_id] = y
+            print(f"[Year] {yt_id} -> {y or 'unavailable'}")
+        if idx < len(ytdlp_needed):
             time.sleep(random.uniform(0.3, 0.7))
 
     out_fieldnames = list(raw_fieldnames)
-    for col in ("slug", "Video Title", "Quality"):
+    for col in ("slug", "Video Title", "Quality", "Year"):
         if col not in out_fieldnames:
             out_fieldnames.append(col)
 
@@ -423,11 +471,18 @@ def main():
             or cached.get("Quality")
             or ""
         )
+        year = (
+            clean_year(row.get("Year"))
+            or (year_by_id.get(yt_id) if yt_id else "")
+            or cached.get("Year")
+            or ""
+        )
 
         merged = dict(row)
         merged["slug"] = slug
         merged["Video Title"] = title
         merged["Quality"] = quality
+        merged["Year"] = year
         enriched_rows.append(merged)
 
         if sig and sig not in seen_cache_sigs:
@@ -439,12 +494,13 @@ def main():
                     "slug": slug,
                     "Video Title": title,
                     "Quality": quality,
+                    "Year": year,
                 }
             )
 
     with open(CACHE_CSV_PATH, "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(
-            f, fieldnames=["signature", "Video", "slug", "Video Title", "Quality"]
+            f, fieldnames=["signature", "Video", "slug", "Video Title", "Quality", "Year"]
         )
         writer.writeheader()
         writer.writerows(cache_records)
