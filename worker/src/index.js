@@ -140,6 +140,11 @@ function formatTodayDate() {
   return `${now.getUTCMonth() + 1}/${now.getUTCDate()}/${String(now.getUTCFullYear()).slice(-2)}`;
 }
 
+function isValidYearValue(val) {
+  const s = String(val ?? "").trim();
+  return s === "" || s === "?" || /^\d{4}$/.test(s);
+}
+
 async function readJsonBody(request, origin, allowedOrigin) {
   if (origin !== allowedOrigin) {
     return { errorResponse: jsonResponse({ error: "Request origin is not allowed" }, 403, origin, allowedOrigin) };
@@ -158,9 +163,9 @@ async function readJsonBody(request, origin, allowedOrigin) {
   }
 }
 
-async function enforceRateLimit(request, env, origin, allowedOrigin) {
-  if (!env.RESEND_API_KEY || !env.SUGGESTION_TO || !env.SUGGESTION_FROM) {
-    return jsonResponse({ error: "Submissions are not configured yet" }, 503, origin, allowedOrigin);
+async function enforceRateLimit(request, env, origin, allowedOrigin, requireEmailConfig = false) {
+  if (requireEmailConfig && (!env.RESEND_API_KEY || !env.SUGGESTION_TO || !env.SUGGESTION_FROM)) {
+    return jsonResponse({ error: "Contact emails are not configured yet" }, 503, origin, allowedOrigin);
   }
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const salt = env.VOTE_SALT || "wr-default-salt";
@@ -281,7 +286,7 @@ export default {
       const email = String(body?.email || "").trim();
       const message = String(body?.message || "").trim();
       if (!message || message.length > 5000) return jsonResponse({ error: "Please enter a message." }, 400, origin, allowedOrigin);
-      const rateErr = await enforceRateLimit(request, env, origin, allowedOrigin);
+      const rateErr = await enforceRateLimit(request, env, origin, allowedOrigin, true);
       if (rateErr) return rateErr;
       const emailResponse = await sendResendEmail(
         env,
@@ -303,17 +308,12 @@ export default {
       if (!/^[A-Za-z0-9_-]{1,120}$/.test(slug) || !duplicateTitle || duplicateTitle.length > 1500) {
         return jsonResponse({ error: "Invalid duplicate report" }, 400, origin, allowedOrigin);
       }
-      const rateErr = await enforceRateLimit(request, env, origin, allowedOrigin);
+      const rateErr = await enforceRateLimit(request, env, origin, allowedOrigin, false);
       if (rateErr) return rateErr;
       const id = crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO admin_submissions (id, kind, slug, payload_json, status, created_at) VALUES (?, 'duplicate', ?, ?, 'pending', ?)`
       ).bind(id, slug, JSON.stringify({ originalUrl, duplicateTitle, title }), Date.now()).run();
-      await sendResendEmail(
-        env,
-        `Duplicate video report: ${title || slug}`,
-        [`Video Title: ${title || slug}`, `Duplicate Video Title: ${duplicateTitle}`].join("\n")
-      );
       return jsonResponse({ ok: true }, 200, origin, allowedOrigin);
     }
 
@@ -326,18 +326,16 @@ export default {
       if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
         return jsonResponse({ error: "Invalid submission fields" }, 400, origin, allowedOrigin);
       }
-      const rateErr = await enforceRateLimit(request, env, origin, allowedOrigin);
+      if ("Year" in fields && !isValidYearValue(fields.Year)) {
+        return jsonResponse({ error: "Year must be ?, blank, or a 4-digit number." }, 400, origin, allowedOrigin);
+      }
+      const rateErr = await enforceRateLimit(request, env, origin, allowedOrigin, false);
       if (rateErr) return rateErr;
       const slug = isVideoSubmission ? null : String(body?.slug || "").trim();
       const id = crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO admin_submissions (id, kind, slug, payload_json, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)`
       ).bind(id, isVideoSubmission ? "new" : "edit", slug, JSON.stringify({ fields, title: body?.title || "" }), Date.now()).run();
-      await sendResendEmail(
-        env,
-        isVideoSubmission ? "New video submission" : `Suggested changes: ${body?.title || slug}`,
-        JSON.stringify(fields, null, 2)
-      );
       return jsonResponse({ ok: true }, 200, origin, allowedOrigin);
     }
 
@@ -428,6 +426,9 @@ export default {
         const originalPayload = JSON.parse(subRow.payload_json || "{}");
         const origFields = originalPayload.fields || {};
         const edited = body?.fields || {};
+        if ("Year" in edited && !isValidYearValue(edited.Year)) {
+          return jsonResponse({ error: "Year must be ?, blank, or a 4-digit number." }, 400, origin, allowedOrigin);
+        }
         const { sha, content } = await fetchCsvFromGitHub(env);
         const { headers, rows } = parseCsv(content);
 
@@ -435,6 +436,8 @@ export default {
           const target = rows.find((r) => r.slug === subRow.slug);
           if (!target) return jsonResponse({ error: "Row not found in wr.csv" }, 404, origin, allowedOrigin);
           target.Video = edited.Video ?? target.Video;
+          if (edited["Video Title"] !== undefined) target["Video Title"] = edited["Video Title"];
+          if (edited.Quality !== undefined) target.Quality = edited.Quality;
           target["Win / Loss"] = edited["Win / Loss"] ?? target["Win / Loss"];
           target["Pin?"] = edited["Pin?"] ?? target["Pin?"];
           target["Last Period"] = edited["Last Period"] ?? target["Last Period"];
