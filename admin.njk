@@ -59,9 +59,16 @@ document.addEventListener("DOMContentLoaded", () => {
   const duplicatesList = document.getElementById("duplicates-list");
 
   function setSignedInState(signedIn) {
-    loginForm.hidden = signedIn;
+    loginForm.hidden = Boolean(signedIn);
     sessionBar.hidden = !signedIn;
     dashboard.hidden = !signedIn;
+    if (!signedIn) {
+      adminStatus.textContent = "";
+    }
+  }
+
+  function stripTrailingTimestamp(title) {
+    return String(title || "").replace(/\s*\(\d{1,2}:\d{2}(?::\d{2})?\)\s*$/, "").trim();
   }
 
   function makeSelect(name, label, options, value) {
@@ -103,17 +110,22 @@ document.addEventListener("DOMContentLoaded", () => {
     videoInput.name = "Video";
     videoInput.rows = 2;
     videoInput.required = true;
-    videoInput.value = fields.Video || "";
+    videoInput.value = fields.Video || item.videoUrl || "";
 
     const titleInput = document.createElement("input");
     titleInput.name = "Video Title";
     titleInput.type = "text";
-    titleInput.value = fields["Video Title"] || "";
+    titleInput.value =
+      fields["Video Title"] ||
+      fields.videoTitle ||
+      item.videoTitle ||
+      stripTrailingTimestamp(item.title) ||
+      "";
 
     const qualityInput = document.createElement("input");
     qualityInput.name = "Quality";
     qualityInput.type = "text";
-    qualityInput.value = fields.Quality || "";
+    qualityInput.value = fields.Quality || fields.quality || item.quality || "";
 
     const winLossSelect = makeSelect("Win / Loss", "Win / Loss", ["?", "W", "L"], fields["Win / Loss"]);
     const pinSelect = makeSelect("Pin?", "Pin?", ["?", "Y", "N"], fields["Pin?"]);
@@ -216,7 +228,7 @@ document.addEventListener("DOMContentLoaded", () => {
       meta,
       makeField("YouTube URL", videoInput),
       makeField("Video Title", titleInput),
-      makeField("Quality", qualityInput),
+      makeField("Quality", qualityInput, true),
       makeField("Win / Loss", winLossSelect, true),
       makeField("Pin?", pinSelect, true),
       makeField("Last Period", lastPeriodSelect, true),
@@ -279,16 +291,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function loadQueue() {
     adminStatus.textContent = "Loading queue...";
-    const res = await fetch(`${API_BASE}/admin/queue`, { credentials: "include", cache: "no-store" });
+    let res;
+    try {
+      res = await fetch(`${API_BASE}/admin/queue`, { credentials: "include", cache: "no-store" });
+    } catch (err) {
+      setSignedInState(false);
+      loginStatus.textContent = err.message || "Could not connect to admin server.";
+      return;
+    }
     if (res.status === 401) {
       setSignedInState(false);
       return;
     }
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Could not load queue.");
+    if (!res.ok) {
+      setSignedInState(false);
+      loginStatus.textContent = data.error || "Could not load queue.";
+      return;
+    }
 
     setSignedInState(true);
-    adminStatus.textContent = "";
 
     submissionsList.replaceChildren();
     const subs = data.submissions || [];
@@ -335,6 +357,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     const data = await res.json();
     if (!res.ok) {
+      setSignedInState(false);
       loginStatus.textContent = data.error || "Invalid credentials.";
       return;
     }
@@ -348,9 +371,8 @@ document.addEventListener("DOMContentLoaded", () => {
     loginStatus.textContent = "";
   });
 
-  loadQueue().catch((err) => {
-    loginStatus.textContent = err.message || "";
-  });
+  setSignedInState(false);
+  loadQueue();
 });
 </script>
 </body>
