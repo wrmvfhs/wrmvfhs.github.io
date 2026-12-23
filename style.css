@@ -297,7 +297,7 @@ input.suggestion-field.suggestion-year {
   gap: 4px;
 }
 .submission-field-narrow {
-  max-width: 140px;
+  max-width: 240px;
 }
 .submission-field textarea,
 .submission-field select,
@@ -316,6 +316,15 @@ input.suggestion-field.suggestion-year {
   justify-content: center;
   align-items: center;
   gap: 8px;
+}
+.admin-auth-wrap {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 960px;
+  margin-top: 4px;
 }
 .submission-submit {
   padding: 4px 10px;
@@ -348,6 +357,14 @@ input.suggestion-field.suggestion-year {
   font-size: 0.85rem;
   color: #bbbbbb;
 }
+.admin-dup-title {
+  font-size: 0.95rem;
+  color: #ffffff;
+}
+.admin-dup-note {
+  font-size: 0.88rem;
+  color: #cccccc;
+}
 .admin-actions {
   display: flex;
   gap: 8px;
@@ -362,19 +379,6 @@ input.suggestion-field.suggestion-year {
 .admin-remove-btn {
   border-color: #f87171;
   color: #f87171;
-}
-.admin-dup-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 6px 8px;
-  background: #1e1e1e;
-  border: 1px solid #333333;
-}
-.admin-dup-row a {
-  overflow-wrap: anywhere;
 }
 .player-wrap {
   position: relative;
