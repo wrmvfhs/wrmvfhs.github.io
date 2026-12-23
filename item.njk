@@ -92,7 +92,7 @@ permalink: "/{{ item.slug }}/"
   <span class="rating-summary" id="rating-status"></span>
   <span class="suggestion-widget" id="suggestion-widget" data-slug="{{ item.slug }}" data-title="{{ page_title }}">
     <span class="duplicate-report-wrap" id="duplicate-report-wrap">
-      <input type="text" id="duplicate-url-input" class="duplicate-url-input" placeholder="Duplicate Video URL" aria-label="Duplicate Video URL" hidden>
+      <input type="text" id="duplicate-url-input" class="duplicate-url-input" placeholder="Title of Duplicate Video" aria-label="Title of Duplicate Video" hidden>
       <button type="button" class="suggestion-action duplicate-btn" id="duplicate-report-btn">Report Duplicate</button>
     </span>
 
@@ -139,6 +139,7 @@ permalink: "/{{ item.slug }}/"
       </svg>
     </button>
     <button type="button" class="suggestion-action" id="suggestion-cancel" hidden>Cancel</button>
+    <button type="button" class="admin-remove-btn" id="admin-remove-video-btn" hidden>Remove</button>
     <input class="suggestion-honeypot" id="suggestion-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
     <span class="rating-summary" id="suggestion-status" role="status" aria-live="polite"></span>
   </span>
@@ -286,9 +287,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (nextLink) {
     let nextSlug = null;
     const idx = visibleSlugs.indexOf(currentSlug);
-    if (idx !== -1 && idx + 1 < visibleSlugs.length) {
-      nextSlug = visibleSlugs[idx + 1];
-    }
+    if (idx !== -1 && idx + 1 < visibleSlugs.length) nextSlug = visibleSlugs[idx + 1];
     if (nextSlug) {
       nextLink.textContent = "Next →";
       nextLink.href = `../${nextSlug}/`;
@@ -302,9 +301,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   const backLink = document.getElementById("back-to-list");
-  if (backLink) {
-    backLink.addEventListener("click", () => sessionStorage.setItem("wrRestoreList", "1"));
-  }
+  if (backLink) backLink.addEventListener("click", () => sessionStorage.setItem("wrRestoreList", "1"));
 
   const sensitiveStorageKey = "wrHideSensitiveFields";
   const toggleSensitiveBtn = document.getElementById("toggle-sensitive-btn");
@@ -394,7 +391,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         event.ctrlKey || event.altKey || event.metaKey ||
         (target instanceof Element && target.closest("input, textarea, select, button, a, [contenteditable='true']"))
       ) return;
-
       const key = event.key.toLowerCase();
       if (event.shiftKey && (event.code === "Slash" || key === "?")) {
         if (!playerReady) return;
@@ -428,19 +424,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (nextRate !== undefined) player.setPlaybackRate(nextRate);
         return;
       }
-      if (event.shiftKey && key === "n") {
-        if (nextLink && nextLink.href && nextLink.getAttribute("href") !== "#") {
-          event.preventDefault();
-          nextLink.click();
-        }
-        return;
+      if (event.shiftKey && key === "n" && nextLink && nextLink.href && nextLink.getAttribute("href") !== "#") {
+        event.preventDefault(); nextLink.click(); return;
       }
-      if (event.shiftKey && key === "p") {
-        if (prevLink && prevLink.href && prevLink.getAttribute("href") !== "#" && prevLink.getAttribute("aria-disabled") !== "true") {
-          event.preventDefault();
-          prevLink.click();
-        }
-        return;
+      if (event.shiftKey && key === "p" && prevLink && prevLink.href && prevLink.getAttribute("href") !== "#" && prevLink.getAttribute("aria-disabled") !== "true") {
+        event.preventDefault(); prevLink.click(); return;
       }
       if (!event.shiftKey && key === "x") {
         event.preventDefault();
@@ -457,7 +445,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
       if (event.shiftKey || !playerReady) return;
-
       if (["j", "l", "k", " ", "m", "arrowleft", "arrowright", "arrowup", "arrowdown"].includes(key)) {
         event.preventDefault();
         if (key === "arrowleft" || key === "arrowright") {
@@ -488,6 +475,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (suggestionWidget) {
     const submitButton = document.getElementById("suggestion-submit");
     const cancelButton = document.getElementById("suggestion-cancel");
+    const removeVideoBtn = document.getElementById("admin-remove-video-btn");
     const statusEl = document.getElementById("suggestion-status");
     const honeypot = document.getElementById("suggestion-website");
     const dupBtn = document.getElementById("duplicate-report-btn");
@@ -499,12 +487,40 @@ document.addEventListener("DOMContentLoaded", async () => {
     let dupExpanded = false;
     let dupStatusTimer = null;
 
+    try {
+      const sessionRes = await fetch(`${API_BASE}/admin/session`, { credentials: "include", cache: "no-store" });
+      if (sessionRes.ok) {
+        const sessionData = await sessionRes.json();
+        if (sessionData.authenticated && removeVideoBtn) removeVideoBtn.hidden = false;
+      }
+    } catch (_) {}
+
+    if (removeVideoBtn) {
+      removeVideoBtn.addEventListener("click", async () => {
+        removeVideoBtn.disabled = true;
+        statusEl.classList.remove("is-duplicate-error");
+        statusEl.textContent = "Removing from wr.csv...";
+        try {
+          const res = await fetch(`${API_BASE}/admin/videos/remove`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ slug: currentSlug, videoUrl: currentUrl })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Could not remove video.");
+          statusEl.textContent = "Removed from wr.csv.";
+        } catch (err) {
+          removeVideoBtn.disabled = false;
+          statusEl.textContent = err.message || "Could not remove video.";
+        }
+      });
+    }
+
     function setDuplicateState(isDup) {
       statusEl.textContent = isDup ? "Video already in database" : "";
       statusEl.classList.toggle("is-duplicate-error", isDup);
-      if (editing) {
-        submitButton.disabled = isDup;
-      }
+      if (editing) submitButton.disabled = isDup;
     }
 
     function createSelect(fieldName, label, options, currentVal) {
@@ -578,7 +594,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     submitButton.addEventListener("click", async () => {
       if (!editing) { openSuggestionEditor(); return; }
-
       const fields = {};
       let dupConflict = false;
       for (const cell of cells) {
@@ -592,17 +607,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           editor.focus();
           return;
         }
-        if (field === "Video" && findDuplicateEntry(dbEntries, val, currentYtId, currentSec)) {
-          dupConflict = true;
-        }
+        if (field === "Video" && findDuplicateEntry(dbEntries, val, currentYtId, currentSec)) dupConflict = true;
         fields[field] = val;
       }
-
-      if (dupConflict) {
-        setDuplicateState(true);
-        alert("Video already in database");
-        return;
-      }
+      if (dupConflict) { setDuplicateState(true); alert("Video already in database"); return; }
 
       submitButton.disabled = true;
       cancelButton.disabled = true;
@@ -616,7 +624,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not submit suggested changes.");
-
         cells.forEach((cell) => { cell.innerHTML = originalMarkup.get(cell); });
         editing = false;
         submitButton.textContent = "Changes submitted for review";
@@ -645,15 +652,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           dupInput.focus();
           return;
         }
-        const duplicateUrl = dupInput.value.trim();
-        if (!duplicateUrl) {
-          dupInput.focus();
-          return;
-        }
-        if (dupStatusTimer !== null) {
-          window.clearTimeout(dupStatusTimer);
-          dupStatusTimer = null;
-        }
+        const duplicateTitle = dupInput.value.trim();
+        if (!duplicateTitle) { dupInput.focus(); return; }
+        if (dupStatusTimer !== null) { window.clearTimeout(dupStatusTimer); dupStatusTimer = null; }
         dupBtn.disabled = true;
         statusEl.classList.remove("is-duplicate-error");
         statusEl.textContent = "Submitting...";
@@ -665,7 +666,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               slug: suggestionWidget.dataset.slug,
               title: suggestionWidget.dataset.title,
               originalUrl: currentUrl,
-              duplicateUrl,
+              duplicateTitle,
               website: honeypot.value
             })
           });
@@ -677,9 +678,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           dupBtn.textContent = "Report Duplicate";
           statusEl.textContent = "Duplicate reported for review.";
           dupStatusTimer = window.setTimeout(() => {
-            if (statusEl.textContent === "Duplicate reported for review.") {
-              statusEl.textContent = "";
-            }
+            if (statusEl.textContent === "Duplicate reported for review.") statusEl.textContent = "";
             dupStatusTimer = null;
           }, 2500);
         } catch (error) {
@@ -693,7 +692,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const widget = document.getElementById("rating-widget");
   if (!widget || API_BASE.includes("REPLACE_WITH_YOUR_WORKER_URL")) return;
-
   const slug = widget.dataset.slug;
   const summaryEl = document.getElementById("rating-summary");
   const statusEl = document.getElementById("rating-status");
