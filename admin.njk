@@ -32,7 +32,7 @@ permalink: "/admin/"
 
 <div class="admin-auth-wrap" id="admin-session-bar" hidden>
   <button type="button" id="admin-logout" class="suggestion-action submission-submit">Log out</button>
-  <span id="admin-status" class="rating-summary" role="status" aria-live="polite"></span>
+  <span id="admin-status" class="rating-summary" role="status" aria-live="polite" hidden></span>
 </div>
 
 <div class="admin-section" id="admin-dashboard" hidden>
@@ -58,13 +58,24 @@ document.addEventListener("DOMContentLoaded", () => {
   const submissionsList = document.getElementById("submissions-list");
   const duplicatesList = document.getElementById("duplicates-list");
 
+  function setAdminStatus(text) {
+    const msg = String(text || "").trim();
+    adminStatus.textContent = msg;
+    adminStatus.hidden = !msg;
+  }
+
   function setSignedInState(signedIn) {
     loginForm.hidden = Boolean(signedIn);
     sessionBar.hidden = !signedIn;
     dashboard.hidden = !signedIn;
     if (!signedIn) {
-      adminStatus.textContent = "";
+      setAdminStatus("");
     }
+  }
+
+  function isValidYear(val) {
+    const s = String(val || "").trim();
+    return s === "" || s === "?" || /^\d{4}$/.test(s);
   }
 
   function stripTrailingTimestamp(title) {
@@ -135,7 +146,6 @@ document.addEventListener("DOMContentLoaded", () => {
     yearInput.name = "Year";
     yearInput.type = "text";
     yearInput.inputMode = "numeric";
-    yearInput.pattern = "\\d{4}";
     yearInput.maxLength = 4;
     yearInput.value = fields.Year || "";
 
@@ -157,8 +167,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const collectFields = () => {
       const yearVal = yearInput.value.trim();
-      if (yearVal && !/^\d{4}$/.test(yearVal)) {
-        rowStatus.textContent = "Year must be a 4-digit number.";
+      if (!isValidYear(yearVal)) {
+        rowStatus.textContent = "Year must be ?, blank, or a 4-digit number.";
         yearInput.focus();
         return null;
       }
@@ -290,7 +300,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function loadQueue() {
-    adminStatus.textContent = "Loading queue...";
+    setSignedInState(true);
+    setAdminStatus("Loading queue...");
     let res;
     try {
       res = await fetch(`${API_BASE}/admin/queue`, { credentials: "include", cache: "no-store" });
@@ -310,7 +321,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    setSignedInState(true);
+    setAdminStatus("");
 
     submissionsList.replaceChildren();
     const subs = data.submissions || [];
@@ -372,7 +383,13 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   setSignedInState(false);
-  loadQueue();
+  fetch(`${API_BASE}/admin/session`, { credentials: "include", cache: "no-store" })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((session) => {
+      if (session?.authenticated) return loadQueue();
+      setSignedInState(false);
+    })
+    .catch(() => setSignedInState(false));
 });
 </script>
 </body>
