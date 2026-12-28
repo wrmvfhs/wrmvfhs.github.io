@@ -91,11 +91,6 @@ permalink: "/{{ item.slug }}/"
   </span>
   <span class="rating-summary" id="rating-status"></span>
   <span class="suggestion-widget" id="suggestion-widget" data-slug="{{ item.slug }}" data-title="{{ page_title }}">
-    <span class="duplicate-report-wrap" id="duplicate-report-wrap">
-      <input type="text" id="duplicate-url-input" class="duplicate-url-input" placeholder="Duplicate Video URL" aria-label="Duplicate Video URL" hidden>
-      <button type="button" class="suggestion-action duplicate-btn" id="duplicate-report-btn">Report Duplicate</button>
-    </span>
-
     <button type="button" class="suggestion-action" id="toggle-sensitive-btn" aria-pressed="false" aria-label="Hide Win/Loss, Pin?, and Last Period" title="Toggle Win/Loss, Pin?, and Last Period">
       <svg class="ui-icon eye-icon-open" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M1.5 12s3.8-7 10.5-7 10.5 7 10.5 7-3.8 7-10.5 7S1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
@@ -139,6 +134,7 @@ permalink: "/{{ item.slug }}/"
       </svg>
     </button>
     <button type="button" class="suggestion-action" id="suggestion-cancel" hidden>Cancel</button>
+    <button type="button" class="admin-remove-btn" id="admin-remove-video-btn" hidden>Remove</button>
     <input class="suggestion-honeypot" id="suggestion-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
     <span class="rating-summary" id="suggestion-status" role="status" aria-live="polite"></span>
   </span>
@@ -156,7 +152,7 @@ permalink: "/{{ item.slug }}/"
         {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
           {% set display_key = "Last Period" if key == "Last Round" else ("YouTube Link" if key == "Video" else key) %}
           {% set is_sensitive = key in ["Win / Loss", "Pin?", "Last Round", "Last Period"] %}
-          {% set is_readonly_edit = key in ["Date Added", "Quality"] %}
+          {% set is_readonly_edit = key in ["Date Added"] %}
           <tr{% if is_sensitive %} data-sensitive-row="1"{% endif %}>
             <th>{{ display_key }}</th>
             {% if key == "Video" %}
@@ -164,7 +160,7 @@ permalink: "/{{ item.slug }}/"
                 {% if value %}<a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>{% endif %}
               </td>
             {% elseif key == "Quality" %}
-              <td data-suggest-field="{{ key }}" data-suggest-value="{{ video_quality }}" data-readonly-edit="1">{{ video_quality }}</td>
+              <td data-suggest-field="{{ key }}" data-suggest-value="{{ video_quality }}">{{ video_quality }}</td>
             {% else %}
               <td data-suggest-field="{{ key }}" data-suggest-value="{{ value }}"{% if is_readonly_edit %} data-readonly-edit="1"{% endif %}>{{ value }}</td>
             {% endif %}
@@ -174,11 +170,17 @@ permalink: "/{{ item.slug }}/"
       {% if not has_quality_col and video_quality %}
         <tr>
           <th>Quality</th>
-          <td data-suggest-field="Quality" data-suggest-value="{{ video_quality }}" data-readonly-edit="1">{{ video_quality }}</td>
+          <td data-suggest-field="Quality" data-suggest-value="{{ video_quality }}">{{ video_quality }}</td>
         </tr>
       {% endif %}
     </tbody>
   </table>
+</div>
+
+<div class="duplicate-footer" id="duplicate-report-wrap">
+  <input type="text" id="duplicate-url-input" class="duplicate-url-input" placeholder="Title of Duplicate Video" aria-label="Title of Duplicate Video" hidden>
+  <button type="button" class="suggestion-action duplicate-btn" id="duplicate-report-btn">Report Duplicate</button>
+  <span class="rating-summary" id="duplicate-status" role="status" aria-live="polite"></span>
 </div>
 
 <script>
@@ -251,6 +253,7 @@ function findDuplicateEntry(entries, candidateUrl, ignoreId = "", ignoreSec = nu
 document.addEventListener("DOMContentLoaded", async () => {
   const currentSlug = {{ item.slug | dump | safe }};
   const currentUrl = {{ (item.Video or "") | dump | safe }};
+  const currentVideoTitle = {{ (item["Video Title"] or "") | dump | safe }};
   const currentYtId = extractYouTubeId(currentUrl);
   const currentSec = parseTimestampSeconds(currentUrl);
   const dbEntries = buildDbEntries(WR_DB_URLS);
@@ -286,9 +289,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (nextLink) {
     let nextSlug = null;
     const idx = visibleSlugs.indexOf(currentSlug);
-    if (idx !== -1 && idx + 1 < visibleSlugs.length) {
-      nextSlug = visibleSlugs[idx + 1];
-    }
+    if (idx !== -1 && idx + 1 < visibleSlugs.length) nextSlug = visibleSlugs[idx + 1];
     if (nextSlug) {
       nextLink.textContent = "Next →";
       nextLink.href = `../${nextSlug}/`;
@@ -302,9 +303,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   const backLink = document.getElementById("back-to-list");
-  if (backLink) {
-    backLink.addEventListener("click", () => sessionStorage.setItem("wrRestoreList", "1"));
-  }
+  if (backLink) backLink.addEventListener("click", () => sessionStorage.setItem("wrRestoreList", "1"));
 
   const sensitiveStorageKey = "wrHideSensitiveFields";
   const toggleSensitiveBtn = document.getElementById("toggle-sensitive-btn");
@@ -394,7 +393,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         event.ctrlKey || event.altKey || event.metaKey ||
         (target instanceof Element && target.closest("input, textarea, select, button, a, [contenteditable='true']"))
       ) return;
-
       const key = event.key.toLowerCase();
       if (event.shiftKey && (event.code === "Slash" || key === "?")) {
         if (!playerReady) return;
@@ -428,19 +426,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (nextRate !== undefined) player.setPlaybackRate(nextRate);
         return;
       }
-      if (event.shiftKey && key === "n") {
-        if (nextLink && nextLink.href && nextLink.getAttribute("href") !== "#") {
-          event.preventDefault();
-          nextLink.click();
-        }
-        return;
+      if (event.shiftKey && key === "n" && nextLink && nextLink.href && nextLink.getAttribute("href") !== "#") {
+        event.preventDefault(); nextLink.click(); return;
       }
-      if (event.shiftKey && key === "p") {
-        if (prevLink && prevLink.href && prevLink.getAttribute("href") !== "#" && prevLink.getAttribute("aria-disabled") !== "true") {
-          event.preventDefault();
-          prevLink.click();
-        }
-        return;
+      if (event.shiftKey && key === "p" && prevLink && prevLink.href && prevLink.getAttribute("href") !== "#" && prevLink.getAttribute("aria-disabled") !== "true") {
+        event.preventDefault(); prevLink.click(); return;
       }
       if (!event.shiftKey && key === "x") {
         event.preventDefault();
@@ -457,7 +447,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
       if (event.shiftKey || !playerReady) return;
-
       if (["j", "l", "k", " ", "m", "arrowleft", "arrowright", "arrowup", "arrowdown"].includes(key)) {
         event.preventDefault();
         if (key === "arrowleft" || key === "arrowright") {
@@ -488,10 +477,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (suggestionWidget) {
     const submitButton = document.getElementById("suggestion-submit");
     const cancelButton = document.getElementById("suggestion-cancel");
+    const removeVideoBtn = document.getElementById("admin-remove-video-btn");
     const statusEl = document.getElementById("suggestion-status");
     const honeypot = document.getElementById("suggestion-website");
     const dupBtn = document.getElementById("duplicate-report-btn");
     const dupInput = document.getElementById("duplicate-url-input");
+    const dupStatusEl = document.getElementById("duplicate-status");
     const pencilMarkup = submitButton.innerHTML;
     const cells = Array.from(document.querySelectorAll("#detail-table [data-suggest-field]"));
     const originalMarkup = new Map(cells.map((cell) => [cell, cell.innerHTML]));
@@ -499,12 +490,48 @@ document.addEventListener("DOMContentLoaded", async () => {
     let dupExpanded = false;
     let dupStatusTimer = null;
 
+    try {
+      const sessionRes = await fetch(`${API_BASE}/admin/session`, { credentials: "include", cache: "no-store" });
+      if (sessionRes.ok) {
+        const sessionData = await sessionRes.json();
+        if (sessionData.authenticated && removeVideoBtn) removeVideoBtn.hidden = false;
+      }
+    } catch (_) {}
+
+    if (removeVideoBtn) {
+      removeVideoBtn.addEventListener("click", async () => {
+        if (!window.confirm("Are you sure you want to delete this video from the database?")) {
+          return;
+        }
+        removeVideoBtn.disabled = true;
+        statusEl.classList.remove("is-duplicate-error");
+        statusEl.textContent = "Removing from wr.csv...";
+        try {
+          const res = await fetch(`${API_BASE}/admin/videos/remove`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ slug: currentSlug, videoUrl: currentUrl })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Could not remove video.");
+          statusEl.textContent = "Removed from wr.csv.";
+        } catch (err) {
+          removeVideoBtn.disabled = false;
+          statusEl.textContent = err.message || "Could not remove video.";
+        }
+      });
+    }
+
     function setDuplicateState(isDup) {
       statusEl.textContent = isDup ? "Video already in database" : "";
       statusEl.classList.toggle("is-duplicate-error", isDup);
-      if (editing) {
-        submitButton.disabled = isDup;
-      }
+      if (editing) submitButton.disabled = isDup;
+    }
+
+    function isValidYear(val) {
+      const s = String(val || "").trim();
+      return s === "" || s === "?" || /^\d{4}$/.test(s);
     }
 
     function createSelect(fieldName, label, options, currentVal) {
@@ -547,9 +574,15 @@ document.addEventListener("DOMContentLoaded", async () => {
           editor = document.createElement("input");
           editor.type = "text";
           editor.inputMode = "numeric";
-          editor.pattern = "\\d{4}";
           editor.maxLength = 4;
           editor.className = "suggestion-field suggestion-year";
+          editor.dataset.field = field;
+          editor.setAttribute("aria-label", label);
+          editor.value = val;
+        } else if (field === "Quality") {
+          editor = document.createElement("input");
+          editor.type = "text";
+          editor.className = "suggestion-field suggestion-quality";
           editor.dataset.field = field;
           editor.setAttribute("aria-label", label);
           editor.value = val;
@@ -578,31 +611,26 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     submitButton.addEventListener("click", async () => {
       if (!editing) { openSuggestionEditor(); return; }
-
-      const fields = {};
+      const fields = {
+        "Video Title": currentVideoTitle,
+        Quality: {{ video_quality | dump | safe }}
+      };
       let dupConflict = false;
       for (const cell of cells) {
         const editor = cell.querySelector(".suggestion-field");
         if (!editor) continue;
         const field = editor.dataset.field;
         const val = editor.value.trim();
-        if (field === "Year" && val && !/^\d{4}$/.test(val)) {
+        if (field === "Year" && !isValidYear(val)) {
           statusEl.classList.remove("is-duplicate-error");
-          statusEl.textContent = "Year must be a numeric value between 0000 and 9999.";
+          statusEl.textContent = "Year must be ?, blank, or a numeric value between 0000 and 9999.";
           editor.focus();
           return;
         }
-        if (field === "Video" && findDuplicateEntry(dbEntries, val, currentYtId, currentSec)) {
-          dupConflict = true;
-        }
+        if (field === "Video" && findDuplicateEntry(dbEntries, val, currentYtId, currentSec)) dupConflict = true;
         fields[field] = val;
       }
-
-      if (dupConflict) {
-        setDuplicateState(true);
-        alert("Video already in database");
-        return;
-      }
+      if (dupConflict) { setDuplicateState(true); alert("Video already in database"); return; }
 
       submitButton.disabled = true;
       cancelButton.disabled = true;
@@ -612,11 +640,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         const response = await fetch(`${API_BASE}/suggestions`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ slug: suggestionWidget.dataset.slug, title: suggestionWidget.dataset.title, fields, website: honeypot.value })
+          body: JSON.stringify({
+            slug: suggestionWidget.dataset.slug,
+            title: suggestionWidget.dataset.title,
+            videoTitle: currentVideoTitle,
+            quality: fields.Quality || "",
+            fields,
+            website: honeypot.value
+          })
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not submit suggested changes.");
-
         cells.forEach((cell) => { cell.innerHTML = originalMarkup.get(cell); });
         editing = false;
         submitButton.textContent = "Changes submitted for review";
@@ -645,18 +679,11 @@ document.addEventListener("DOMContentLoaded", async () => {
           dupInput.focus();
           return;
         }
-        const duplicateUrl = dupInput.value.trim();
-        if (!duplicateUrl) {
-          dupInput.focus();
-          return;
-        }
-        if (dupStatusTimer !== null) {
-          window.clearTimeout(dupStatusTimer);
-          dupStatusTimer = null;
-        }
+        const duplicateTitle = dupInput.value.trim();
+        if (!duplicateTitle) { dupInput.focus(); return; }
+        if (dupStatusTimer !== null) { window.clearTimeout(dupStatusTimer); dupStatusTimer = null; }
         dupBtn.disabled = true;
-        statusEl.classList.remove("is-duplicate-error");
-        statusEl.textContent = "Submitting...";
+        if (dupStatusEl) dupStatusEl.textContent = "Submitting...";
         try {
           const response = await fetch(`${API_BASE}/duplicates`, {
             method: "POST",
@@ -665,7 +692,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               slug: suggestionWidget.dataset.slug,
               title: suggestionWidget.dataset.title,
               originalUrl: currentUrl,
-              duplicateUrl,
+              duplicateTitle,
               website: honeypot.value
             })
           });
@@ -675,15 +702,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           dupInput.hidden = true;
           dupExpanded = false;
           dupBtn.textContent = "Report Duplicate";
-          statusEl.textContent = "Duplicate reported for review.";
+          if (dupStatusEl) dupStatusEl.textContent = "Duplicate reported for review.";
           dupStatusTimer = window.setTimeout(() => {
-            if (statusEl.textContent === "Duplicate reported for review.") {
-              statusEl.textContent = "";
-            }
+            if (dupStatusEl && dupStatusEl.textContent === "Duplicate reported for review.") dupStatusEl.textContent = "";
             dupStatusTimer = null;
           }, 2500);
         } catch (error) {
-          statusEl.textContent = error.message || "Could not report duplicate.";
+          if (dupStatusEl) dupStatusEl.textContent = error.message || "Could not report duplicate.";
         } finally {
           dupBtn.disabled = false;
         }
@@ -693,7 +718,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const widget = document.getElementById("rating-widget");
   if (!widget || API_BASE.includes("REPLACE_WITH_YOUR_WORKER_URL")) return;
-
   const slug = widget.dataset.slug;
   const summaryEl = document.getElementById("rating-summary");
   const statusEl = document.getElementById("rating-status");

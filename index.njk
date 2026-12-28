@@ -158,16 +158,41 @@
     <tbody>
       {% for row in wr %}
         {% set yt_id = "" %}
+        {% set start_sec = "" %}
         {% if row.Video and "v=" in row.Video %}
           {% set after_v = row.Video.split("v=")[1] %}
           {% set yt_id = after_v.split("&")[0] %}
+          {% if "t=" in after_v %}
+            {% set after_t = after_v.split("t=")[1] %}
+            {% set start_sec = after_t.split("&")[0] %}
+          {% endif %}
         {% elseif row.Video and "youtu.be/" in row.Video %}
           {% set after_be = row.Video.split("youtu.be/")[1] %}
           {% set yt_id = after_be.split("?")[0].split("&")[0] %}
+          {% if "t=" in row.Video %}
+            {% set after_t = row.Video.split("t=")[1] %}
+            {% set start_sec = after_t.split("&")[0] %}
+          {% endif %}
         {% endif %}
         {% set raw_title = (row["Video Title"] or "") | trim %}
         {% set clean_title = "" if raw_title in ["", "- YouTube"] else raw_title %}
-        {% set video_label = clean_title if clean_title else row.Video %}
+        {% set base_title = clean_title if clean_title else (row.Video or "Match") %}
+        {% set sec_num = (start_sec | int) if start_sec else 0 %}
+        {% set hh = (sec_num // 3600) %}
+        {% set mm = ((sec_num % 3600) // 60) %}
+        {% set ss = (sec_num % 60) %}
+        {% set ss_str = ("0" + ss) if ss < 10 else ("" + ss) %}
+        {% if hh > 0 %}
+          {% set mm_str = ("0" + mm) if mm < 10 else ("" + mm) %}
+          {% set ts_label = hh + ":" + mm_str + ":" + ss_str %}
+        {% elseif mm > 0 %}
+          {% set ts_label = mm + ":" + ss_str %}
+        {% elseif sec_num > 0 %}
+          {% set ts_label = "0:" + ss_str %}
+        {% else %}
+          {% set ts_label = "" %}
+        {% endif %}
+        {% set video_label = (base_title + " (" + ts_label + ")") if ts_label else base_title %}
         {% set video_quality = (row.Quality or "") | trim %}
         <tr data-slug="{{ row.slug }}">
           <td data-sort-value="{{ yt_id }}">
