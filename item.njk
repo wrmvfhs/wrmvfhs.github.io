@@ -31,9 +31,9 @@ permalink: "/{{ item.slug }}/"
   {% set slug_str = item.slug | string %}
   {% if slug_str | length == 11 %}
     {% set yt_id = slug_str %}
-  {% elseif (slug_str | length) > 12 and slug_str[11] == "-" %}
-    {% set yt_id = slug_str[:11] %}
-    {% set tail = slug_str[12:] %}
+  {% elseif (slug_str | length) > 12 and slug_str.slice(11, 12) == "-" %}
+    {% set yt_id = slug_str.slice(0, 11) %}
+    {% set tail = slug_str.slice(12) %}
     {% if tail | int > 0 %}
       {% set start_sec = tail %}
     {% endif %}
