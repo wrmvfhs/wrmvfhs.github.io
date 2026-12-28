@@ -78,6 +78,14 @@ document.addEventListener("DOMContentLoaded", () => {
     return s === "" || s === "?" || /^\d{4}$/.test(s);
   }
 
+  function isValidWeight(val) {
+    const s = String(val || "").trim();
+    if (s === "" || s === "?") return true;
+    if (!/^\d+$/.test(s)) return false;
+    const n = Number(s);
+    return n >= 0 && n <= 999;
+  }
+
   function stripTrailingTimestamp(title) {
     return String(title || "").replace(/\s*\(\d{1,2}:\d{2}(?::\d{2})?\)\s*$/, "").trim();
   }
@@ -142,6 +150,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const pinSelect = makeSelect("Pin?", "Pin?", ["?", "Y", "N"], fields["Pin?"]);
     const lastPeriodSelect = makeSelect("Last Period", "Last Period", ["?", "1", "2", "3", "OT"], fields["Last Period"] || fields["Last Round"]);
 
+    const schoolInput = document.createElement("input");
+    schoolInput.name = "School/Team";
+    schoolInput.type = "text";
+    schoolInput.value = fields["School/Team"] || "";
+
+    const stateInput = document.createElement("input");
+    stateInput.name = "State";
+    stateInput.type = "text";
+    stateInput.value = fields.State || "";
+
+    const weightInput = document.createElement("input");
+    weightInput.name = "Weight";
+    weightInput.type = "text";
+    weightInput.maxLength = 3;
+    weightInput.value = fields.Weight || "";
+
     const yearInput = document.createElement("input");
     yearInput.name = "Year";
     yearInput.type = "text";
@@ -172,6 +196,12 @@ document.addEventListener("DOMContentLoaded", () => {
         yearInput.focus();
         return null;
       }
+      const weightVal = weightInput.value.trim();
+      if (!isValidWeight(weightVal)) {
+        rowStatus.textContent = "Weight Class must be ?, blank, or a number from 0 to 999.";
+        weightInput.focus();
+        return null;
+      }
       const videoVal = videoInput.value.trim();
       if (!videoVal) {
         rowStatus.textContent = "YouTube URL is required.";
@@ -185,6 +215,9 @@ document.addEventListener("DOMContentLoaded", () => {
         "Win / Loss": winLossSelect.value,
         "Pin?": pinSelect.value,
         "Last Period": lastPeriodSelect.value,
+        "School/Team": schoolInput.value.trim(),
+        State: stateInput.value.trim(),
+        Weight: weightVal,
         Year: yearVal
       };
     };
@@ -242,6 +275,9 @@ document.addEventListener("DOMContentLoaded", () => {
       makeField("Win / Loss", winLossSelect, true),
       makeField("Pin?", pinSelect, true),
       makeField("Last Period", lastPeriodSelect, true),
+      makeField("School/Team (optional)", schoolInput, true),
+      makeField("State (optional)", stateInput, true),
+      makeField("Weight Class (optional)", weightInput, true),
       makeField("Year", yearInput, true),
       actions
     );
