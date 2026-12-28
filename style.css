@@ -447,6 +447,16 @@ col.col-equal-width {
 col.col-video-width {
   width: auto;
 }
+#data-table.extra-cols-hidden col.col-extra-width,
+#data-table.extra-cols-hidden th.col-extra-col,
+#data-table.extra-cols-hidden td.col-extra-col {
+  display: none;
+}
+#data-table:not(.extra-cols-hidden) th.col-video,
+#data-table:not(.extra-cols-hidden) td.col-video {
+  width: auto;
+  min-width: 140px;
+}
 #data-table th,
 #data-table td {
   padding: 6px;
