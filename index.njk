@@ -243,9 +243,15 @@
           {% endif %}
         {% endif %}
         {% if not yt_id and row.slug %}
-          {% set slug_prefix = row.slug.split("-")[0] %}
-          {% if slug_prefix | length == 11 %}
-            {% set yt_id = slug_prefix %}
+          {% set slug_str = row.slug | string %}
+          {% if slug_str | length == 11 %}
+            {% set yt_id = slug_str %}
+          {% elseif (slug_str | length) > 12 and slug_str[11] == "-" %}
+            {% set yt_id = slug_str[:11] %}
+            {% set tail = slug_str[12:] %}
+            {% if tail | int > 0 %}
+              {% set start_sec = tail %}
+            {% endif %}
           {% endif %}
         {% endif %}
         {% set raw_title = (row["Video Title"] or "") | trim %}
