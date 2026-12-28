@@ -145,6 +145,14 @@ function isValidYearValue(val) {
   return s === "" || s === "?" || /^\d{4}$/.test(s);
 }
 
+function isValidWeightValue(val) {
+  const s = String(val ?? "").trim();
+  if (s === "" || s === "?") return true;
+  if (!/^\d+$/.test(s)) return false;
+  const n = Number(s);
+  return n >= 0 && n <= 999;
+}
+
 async function readJsonBody(request, origin, allowedOrigin) {
   if (origin !== allowedOrigin) {
     return { errorResponse: jsonResponse({ error: "Request origin is not allowed" }, 403, origin, allowedOrigin) };
@@ -329,6 +337,9 @@ export default {
       if ("Year" in fields && !isValidYearValue(fields.Year)) {
         return jsonResponse({ error: "Year must be ?, blank, or a 4-digit number." }, 400, origin, allowedOrigin);
       }
+      if ("Weight" in fields && !isValidWeightValue(fields.Weight)) {
+        return jsonResponse({ error: "Weight must be ?, blank, or a number from 0 to 999." }, 400, origin, allowedOrigin);
+      }
       const rateErr = await enforceRateLimit(request, env, origin, allowedOrigin, false);
       if (rateErr) return rateErr;
       const slug = isVideoSubmission ? null : String(body?.slug || "").trim();
@@ -429,8 +440,14 @@ export default {
         if ("Year" in edited && !isValidYearValue(edited.Year)) {
           return jsonResponse({ error: "Year must be ?, blank, or a 4-digit number." }, 400, origin, allowedOrigin);
         }
+        if ("Weight" in edited && !isValidWeightValue(edited.Weight)) {
+          return jsonResponse({ error: "Weight must be ?, blank, or a number from 0 to 999." }, 400, origin, allowedOrigin);
+        }
         const { sha, content } = await fetchCsvFromGitHub(env);
         const { headers, rows } = parseCsv(content);
+        for (const col of ["School/Team", "State", "Weight"]) {
+          if (!headers.includes(col)) headers.push(col);
+        }
 
         if (subRow.kind === "edit") {
           const target = rows.find((r) => r.slug === subRow.slug);
@@ -440,7 +457,13 @@ export default {
           if (edited.Quality !== undefined) target.Quality = edited.Quality;
           target["Win / Loss"] = edited["Win / Loss"] ?? target["Win / Loss"];
           target["Pin?"] = edited["Pin?"] ?? target["Pin?"];
-          target["Last Period"] = edited["Last Period"] ?? target["Last Period"];
+          if (edited["Last Period"] !== undefined) {
+            if ("Last Period" in target) target["Last Period"] = edited["Last Period"];
+            if ("Last Round" in target) target["Last Round"] = edited["Last Period"];
+          }
+          if (edited["School/Team"] !== undefined) target["School/Team"] = String(edited["School/Team"]).trim();
+          if (edited.State !== undefined) target.State = String(edited.State).trim();
+          if (edited.Weight !== undefined) target.Weight = String(edited.Weight).trim();
           target.Year = edited.Year ?? target.Year;
         } else {
           const ytId = extractYouTubeId(edited.Video || "");
@@ -454,6 +477,10 @@ export default {
           newRow["Win / Loss"] = edited["Win / Loss"] || "?";
           newRow["Pin?"] = edited["Pin?"] || "?";
           newRow["Last Period"] = edited["Last Period"] || "?";
+          if ("Last Round" in newRow) newRow["Last Round"] = edited["Last Period"] || "?";
+          newRow["School/Team"] = edited["School/Team"] !== undefined ? String(edited["School/Team"]).trim() : "";
+          newRow.State = edited.State !== undefined ? String(edited.State).trim() : "";
+          newRow.Weight = edited.Weight !== undefined ? String(edited.Weight).trim() : "";
           newRow.Year = edited.Year || "";
           newRow["Date Added"] = origFields["Date Added"] || formatTodayDate();
           rows.push(newRow);

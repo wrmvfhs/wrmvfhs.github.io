@@ -399,7 +399,7 @@ def main():
         if idx < len(ytdlp_needed):
             time.sleep(random.uniform(0.3, 0.7))
 
-    for col in ("slug", "Video Title", "Quality", "Year", "Date Added"):
+    for col in ("slug", "Video Title", "Quality", "School/Team", "State", "Weight", "Year", "Date Added"):
         if col not in fieldnames:
             fieldnames.append(col)
 
@@ -433,6 +433,9 @@ def main():
 
         row["Video Title"] = title
         row["Quality"] = quality
+        row["School/Team"] = (row.get("School/Team") or "").strip()
+        row["State"] = (row.get("State") or "").strip()
+        row["Weight"] = (row.get("Weight") or "").strip()
         row["Year"] = year
         row["Date Added"] = date_added
 

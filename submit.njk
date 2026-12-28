@@ -46,6 +46,18 @@ permalink: "/submit/"
       <option value="OT">OT</option>
     </select>
   </div>
+  <div class="submission-field submission-field-narrow">
+    <label for="school-team">School/Team (optional)</label>
+    <input id="school-team" name="School/Team" type="text">
+  </div>
+  <div class="submission-field submission-field-narrow">
+    <label for="state-code">State (optional)</label>
+    <input id="state-code" name="State" type="text">
+  </div>
+  <div class="submission-field submission-field-narrow">
+    <label for="weight-class">Weight Class (optional)</label>
+    <input id="weight-class" name="Weight" type="text" maxlength="3">
+  </div>
   <input class="suggestion-honeypot" id="video-submission-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
   <div class="submission-submit-wrap">
     <button type="submit" id="video-submission-submit" class="suggestion-action submission-submit">Submit</button>
@@ -99,6 +111,14 @@ function parseTimestampSeconds(rawUrl) {
   return total > 0 ? total : 0;
 }
 
+function isValidWeight(val) {
+  const s = String(val || "").trim();
+  if (s === "" || s === "?") return true;
+  if (!/^\d+$/.test(s)) return false;
+  const n = Number(s);
+  return n >= 0 && n <= 999;
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const backLink = document.getElementById("back-to-list");
   if (backLink) backLink.addEventListener("click", () => sessionStorage.setItem("wrRestoreList", "1"));
@@ -108,6 +128,7 @@ document.addEventListener("DOMContentLoaded", () => {
     .filter((e) => e.id);
 
   const videoField = document.getElementById("youtube-link");
+  const weightField = document.getElementById("weight-class");
   const submitButton = document.getElementById("video-submission-submit");
   const status = document.getElementById("video-submission-status");
 
@@ -141,6 +162,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (findDuplicate(videoField.value)) {
       setDuplicateState(true);
       alert("Video already in database");
+      return;
+    }
+
+    if (!isValidWeight(weightField.value)) {
+      status.classList.remove("is-duplicate-error");
+      status.textContent = "Weight Class must be blank, ?, or a number from 0 to 999.";
+      weightField.focus();
       return;
     }
 

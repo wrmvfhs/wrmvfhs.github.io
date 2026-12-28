@@ -11,6 +11,7 @@
   <div class="toolbar-left">
     <button type="button" id="reset-filters">Reset Filters</button>
     <button type="button" id="randomize-rows">Randomize</button>
+    <button type="button" id="toggle-extra-columns" aria-expanded="false">Show Columns</button>
   </div>
   <div class="toolbar-right">
     <a href="./submit/">Submit</a>
@@ -26,20 +27,35 @@
   <span id="pagination-summary" class="rating-summary" aria-live="polite">1-100 of {{ wr | length }}</span>
   <a href="#" id="top-next-page" class="page-arrow" aria-label="Next page">&gt;</a>
 </div>
-{% set col_count = 1 %}
+{% set has_video_key = false %}
 {% for key, value in wr[0] %}
-  {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
+  {% if key == "Video" %}{% set has_video_key = true %}{% endif %}
+{% endfor %}
+{% set col_count = 2 if not has_video_key else 1 %}
+{% for key, value in wr[0] %}
+  {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" and key != "Weight" %}
     {% set col_count = col_count + 1 %}
+    {% if key == "Last Round" or key == "Last Period" %}
+      {% set col_count = col_count + 3 %}
+    {% endif %}
   {% endif %}
 {% endfor %}
 {% set rating_col_idx = col_count %}
 <div class="table-wrap">
-  <table id="data-table">
+  <table id="data-table" class="extra-cols-hidden">
     <colgroup>
       <col class="col-thumb-width">
+      {% if not has_video_key %}
+        <col class="col-video-width">
+      {% endif %}
       {% for key, value in wr[0] %}
-        {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
+        {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" and key != "Weight" %}
           <col class="{% if key == 'Video' %}col-video-width{% else %}col-equal-width{% endif %}">
+          {% if key == "Last Round" or key == "Last Period" %}
+            <col class="col-equal-width col-extra-width">
+            <col class="col-equal-width col-extra-width">
+            <col class="col-equal-width col-extra-width">
+          {% endif %}
         {% endif %}
       {% endfor %}
       <col class="col-equal-width">
@@ -49,8 +65,12 @@
         <th rowspan="2" class="corner-header" data-col="0" data-sort-type="slug" data-default-dir="1" title="Sort by slug" aria-label="Sort by slug"></th>
         {% set past_win_loss = false %}
         {% set label_col_idx = 1 %}
+        {% if not has_video_key %}
+          <th class="col-label col-video" data-col="{{ label_col_idx }}" data-default-dir="1">Video</th>
+          {% set label_col_idx = label_col_idx + 1 %}
+        {% endif %}
         {% for key, value in wr[0] %}
-          {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
+          {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" and key != "Weight" %}
             {% if key == "Win / Loss" %}{% set past_win_loss = true %}{% endif %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
@@ -63,6 +83,14 @@
               {{ display_key }}
             </th>
             {% set label_col_idx = label_col_idx + 1 %}
+            {% if key == "Last Round" or key == "Last Period" %}
+              <th class="col-label col-extra-col" data-col="{{ label_col_idx }}" data-default-dir="1">School/Team</th>
+              {% set label_col_idx = label_col_idx + 1 %}
+              <th class="col-label col-extra-col" data-col="{{ label_col_idx }}" data-default-dir="1">State</th>
+              {% set label_col_idx = label_col_idx + 1 %}
+              <th class="col-label col-extra-col" data-col="{{ label_col_idx }}" data-sort-type="weight" data-default-dir="1">Weight Class</th>
+              {% set label_col_idx = label_col_idx + 1 %}
+            {% endif %}
           {% endif %}
         {% endfor %}
         <th class="col-label col-rating" data-col="{{ rating_col_idx }}" data-sort-type="number" data-default-dir="-1">Rating</th>
@@ -70,8 +98,17 @@
       {% set past_win_loss = false %}
       {% set col_idx = 1 %}
       <tr id="header-filter-row">
+        {% if not has_video_key %}
+          <th class="col-video">
+            <div class="filter-cell">
+              <input type="search" class="col-filter" data-col="{{ col_idx }}" aria-label="Video">
+              <button type="button" class="sort-btn" data-col="{{ col_idx }}" data-default-dir="1" title="Sort by Video" aria-label="Sort by Video">↕</button>
+            </div>
+          </th>
+          {% set col_idx = col_idx + 1 %}
+        {% endif %}
         {% for key, value in wr[0] %}
-          {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
+          {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" and key != "Weight" %}
             {% if key == "Win / Loss" %}{% set past_win_loss = true %}{% endif %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
@@ -129,6 +166,37 @@
               </div>
             </th>
             {% set col_idx = col_idx + 1 %}
+            {% if key == "Last Round" or key == "Last Period" %}
+              <th class="col-extra-col">
+                <div class="filter-cell">
+                  <input type="search" class="col-filter" data-col="{{ col_idx }}" aria-label="School/Team">
+                  <button type="button" class="sort-btn" data-col="{{ col_idx }}" data-default-dir="1" title="Sort by School/Team" aria-label="Sort by School/Team">↕</button>
+                </div>
+              </th>
+              {% set col_idx = col_idx + 1 %}
+              <th class="col-extra-col">
+                <div class="filter-cell">
+                  <input type="search" class="col-filter" data-col="{{ col_idx }}" aria-label="State">
+                  <button type="button" class="sort-btn" data-col="{{ col_idx }}" data-default-dir="1" title="Sort by State" aria-label="Sort by State">↕</button>
+                </div>
+              </th>
+              {% set col_idx = col_idx + 1 %}
+              <th class="col-extra-col">
+                <div class="filter-cell">
+                  <div class="dual-slider-col" data-range-type="weight" data-col="{{ col_idx }}">
+                    <div class="dual-slider-track-wrap">
+                      <div class="dual-slider-rail"></div>
+                      <div class="dual-slider-fill"></div>
+                      <input type="range" class="dual-knob range-min" min="-1" max="999" step="1" value="-1" aria-label="Min Weight Class">
+                      <input type="range" class="dual-knob range-max" min="-1" max="999" step="1" value="999" aria-label="Max Weight Class">
+                    </div>
+                    <div class="dual-slider-readout" aria-live="polite"></div>
+                  </div>
+                  <button type="button" class="sort-btn" data-col="{{ col_idx }}" data-sort-type="weight" data-default-dir="1" title="Sort by Weight Class" aria-label="Sort by Weight Class">↕</button>
+                </div>
+              </th>
+              {% set col_idx = col_idx + 1 %}
+            {% endif %}
           {% endif %}
         {% endfor %}
         <th class="col-rating">
@@ -174,9 +242,15 @@
             {% set start_sec = after_t.split("&")[0] %}
           {% endif %}
         {% endif %}
+        {% if not yt_id and row.slug %}
+          {% set slug_prefix = row.slug.split("-")[0] %}
+          {% if slug_prefix | length == 11 %}
+            {% set yt_id = slug_prefix %}
+          {% endif %}
+        {% endif %}
         {% set raw_title = (row["Video Title"] or "") | trim %}
         {% set clean_title = "" if raw_title in ["", "- YouTube"] else raw_title %}
-        {% set base_title = clean_title if clean_title else (row.Video or "Match") %}
+        {% set base_title = clean_title if clean_title else (row.Video or row.slug or "Match") %}
         {% set sec_num = (start_sec | int) if start_sec else 0 %}
         {% set hh = (sec_num // 3600) %}
         {% set mm = ((sec_num % 3600) // 60) %}
@@ -194,6 +268,9 @@
         {% endif %}
         {% set video_label = (base_title + " (" + ts_label + ")") if ts_label else base_title %}
         {% set video_quality = (row.Quality or "") | trim %}
+        {% set school_val = (row["School/Team"] or "") | trim %}
+        {% set state_val = (row.State or "") | trim %}
+        {% set weight_val = (row.Weight or "") | trim %}
         <tr data-slug="{{ row.slug }}">
           <td data-sort-value="{{ yt_id }}">
             {% if yt_id %}
@@ -207,24 +284,34 @@
               </a>
             {% endif %}
           </td>
+          {% if not has_video_key %}
+            <td class="col-video" data-sort-value="{{ video_label }}">
+              <div class="video-clamp">
+                <a href="./{{ row.slug }}/" title="{{ video_label }}">{{ video_label }}</a>
+              </div>
+            </td>
+          {% endif %}
           {% for key, value in row %}
-            {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
+            {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" and key != "Weight" %}
               {% if key == "Video" %}
                 <td class="col-video" data-sort-value="{{ video_label }}">
-                  {% if value %}
-                    <div class="video-clamp">
-                      <a href="./{{ row.slug }}/" title="{{ video_label }}">{{ video_label }}</a>
-                    </div>
-                  {% endif %}
+                  <div class="video-clamp">
+                    <a href="./{{ row.slug }}/" title="{{ video_label }}">{{ video_label }}</a>
+                  </div>
                 </td>
               {% elseif key == "Quality" %}
                 <td class="col-quality" data-sort-value="{{ video_quality }}">{{ video_quality }}</td>
               {% else %}
                 <td>{{ value }}</td>
               {% endif %}
+              {% if key == "Last Round" or key == "Last Period" %}
+                <td class="col-extra-col">{{ school_val }}</td>
+                <td class="col-extra-col">{{ state_val }}</td>
+                <td class="col-extra-col col-weight" data-sort-value="{{ weight_val }}">{{ weight_val }}</td>
+              {% endif %}
             {% endif %}
           {% endfor %}
-          <td class="col-rating" data-sort-value="-1"><a href="./{{ row.slug }}/">—</a></td>
+          <td class="col-rating" data-sort-value="-1" data-vote-count="0"><a href="./{{ row.slug }}/">—</a></td>
         </tr>
       {% endfor %}
     </tbody>
@@ -243,6 +330,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const tbody = table.querySelector("tbody");
   const resetBtn = document.getElementById("reset-filters");
   const randomizeBtn = document.getElementById("randomize-rows");
+  const toggleColsBtn = document.getElementById("toggle-extra-columns");
   const submitLink = document.querySelector(".toolbar-right a[href^='./submit']");
   const contactLink = document.querySelector(".toolbar-right a[href^='./contact']");
   const summaryEl = document.getElementById("pagination-summary");
@@ -256,6 +344,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const headerLabels = Array.from(table.querySelectorAll("thead th.col-label, thead th.corner-header"));
 
   let currentPage = 0;
+
+  function setExtraColumnsVisible(visible) {
+    table.classList.toggle("extra-cols-hidden", !visible);
+    if (toggleColsBtn) {
+      toggleColsBtn.textContent = visible ? "Hide Columns" : "Show Columns";
+      toggleColsBtn.setAttribute("aria-expanded", visible ? "true" : "false");
+    }
+  }
+  setExtraColumnsVisible(false);
+  if (toggleColsBtn) {
+    toggleColsBtn.addEventListener("click", () => {
+      const nextVisible = table.classList.contains("extra-cols-hidden");
+      setExtraColumnsVisible(nextVisible);
+    });
+  }
 
   const BASE_QUALITY_STEPS = [
     { label: "360p", score: 360 },
@@ -287,6 +390,16 @@ document.addEventListener("DOMContentLoaded", () => {
       if (new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`).test(text)) return score;
     }
     return 0;
+  }
+
+  function parseWeightScore(raw) {
+    const s = String(raw || "").trim();
+    if (s === "?") return -1;
+    if (/^\d+$/.test(s)) {
+      const n = Number(s);
+      if (n >= 0 && n <= 999) return n;
+    }
+    return -2;
   }
 
   function parseDateAdded(raw) {
@@ -344,6 +457,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const maxIdx = qualitySteps.length - 1;
       minEl.min = "0"; minEl.max = String(maxIdx); minEl.step = "1"; minEl.value = "0";
       maxEl.min = "0"; maxEl.max = String(maxIdx); maxEl.step = "1"; maxEl.value = String(maxIdx);
+    } else if (type === "weight") {
+      minEl.min = "-1"; minEl.max = "999"; minEl.step = "1"; minEl.value = "-1";
+      maxEl.min = "-1"; maxEl.max = "999"; maxEl.step = "1"; maxEl.value = "999";
     }
   });
 
@@ -359,6 +475,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const a = qualitySteps[minVal]?.label || qualitySteps[0]?.label || "360p";
       const b = qualitySteps[maxVal]?.label || qualitySteps[qualitySteps.length - 1]?.label || "4K";
       return minVal === maxVal ? a : `${a}–${b}`;
+    }
+    if (type === "weight") {
+      const a = minVal < 0 ? "?" : String(minVal);
+      const b = maxVal < 0 ? "?" : String(maxVal);
+      return a === b ? a : `${a}–${b}`;
     }
     if (type === "rating") {
       const a = minVal < 0 ? "—" : Number(minVal).toFixed(1);
@@ -457,6 +578,11 @@ document.addEventListener("DOMContentLoaded", () => {
           const maxScore = qualitySteps[maxVal]?.score ?? qualitySteps[qualitySteps.length - 1]?.score ?? 2160;
           return score >= 0 && score >= minScore && score <= maxScore;
         }
+        if (r.type === "weight") {
+          const score = parseWeightScore(cellText);
+          if (score === -2) return false;
+          return score >= minVal && score <= maxVal;
+        }
         if (r.type === "rating") {
           const score = Number(cell?.dataset.sortValue ?? -1);
           return score < 0 ? minVal < 0 : score >= minVal && score <= maxVal;
@@ -541,7 +667,17 @@ document.addEventListener("DOMContentLoaded", () => {
       const aVal = (aCell?.dataset.sortValue ?? aCell?.textContent ?? "").trim();
       const bVal = (bCell?.dataset.sortValue ?? bCell?.textContent ?? "").trim();
       if (sortType === "quality") return (getQualityScore(aVal) - getQualityScore(bVal)) * sortDir;
-      if (sortType === "number") return (Number(aVal) - Number(bVal)) * sortDir;
+      if (sortType === "weight") return (parseWeightScore(aVal) - parseWeightScore(bVal)) * sortDir;
+      if (sortType === "number") {
+        const diff = Number(aVal) - Number(bVal);
+        if (diff !== 0) return diff * sortDir;
+        if (colIdx === rating_col_idx) {
+          const aVotes = Number(aCell?.dataset.voteCount ?? 0);
+          const bVotes = Number(bCell?.dataset.voteCount ?? 0);
+          return (aVotes - bVotes) * sortDir;
+        }
+        return 0;
+      }
       return aVal.localeCompare(bVal, undefined, { numeric: true }) * sortDir;
     });
     rows.forEach((row) => tbody.appendChild(row));
@@ -608,8 +744,16 @@ document.addEventListener("DOMContentLoaded", () => {
         let link = cell.querySelector("a");
         if (!link) { link = document.createElement("a"); link.href = `./${slug}/`; cell.textContent = ""; cell.appendChild(link); }
         const entry = ratings[slug];
-        if (entry && entry.count > 0) { const avgNum = Number(entry.avg); link.textContent = `${avgNum.toFixed(1)} (${entry.count})`; cell.dataset.sortValue = String(avgNum); }
-        else { link.textContent = "—"; cell.dataset.sortValue = "-1"; }
+        if (entry && entry.count > 0) {
+          const avgNum = Number(entry.avg);
+          link.textContent = `${avgNum.toFixed(1)} (${entry.count})`;
+          cell.dataset.sortValue = String(avgNum);
+          cell.dataset.voteCount = String(Number(entry.count));
+        } else {
+          link.textContent = "—";
+          cell.dataset.sortValue = "-1";
+          cell.dataset.voteCount = "0";
+        }
       });
       applyFilters(false);
     } catch (_) {}
