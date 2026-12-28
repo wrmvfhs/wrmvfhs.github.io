@@ -64,7 +64,7 @@ permalink: "/{{ item.slug }}/"
 <h1 class="page-heading">{{ page_title }}</h1>
 
 {% if yt_id %}
-  {% set embed_src = "https://www.youtube.com/embed/" + yt_id + "?enablejsapi=1&controls=1" %}
+  {% set embed_src = "https://www.youtube.com/embed/" + yt_id + "?enablejsapi=1&controls=1&cc_load_policy=0" %}
   {% if sec_num > 0 %}
     {% set embed_src = embed_src + "&start=" + sec_num %}
   {% endif %}
@@ -116,6 +116,7 @@ permalink: "/{{ item.slug }}/"
           <li><span>← / →</span><span>Seek 2.5s</span></li>
           <li><span>↑ / ↓</span><span>Volume ±10%</span></li>
           <li><span>M</span><span>Mute / Unmute</span></li>
+          <li><span>C</span><span>Toggle captions</span></li>
           <li><span>F</span><span>Fullscreen</span></li>
           <li><span>Shift + &lt; / &gt;</span><span>Playback speed</span></li>
           <li><span>Shift + ?</span><span>Max speed toggle</span></li>
@@ -141,15 +142,17 @@ permalink: "/{{ item.slug }}/"
 </div>
 
 {% set has_quality_col = false %}
+{% set has_weight_col = false %}
 {% for key, value in item %}
   {% if key == "Quality" %}{% set has_quality_col = true %}{% endif %}
+  {% if key == "Weight" %}{% set has_weight_col = true %}{% endif %}
 {% endfor %}
 
 <div class="table-wrap">
   <table id="detail-table">
     <tbody>
       {% for key, value in item %}
-        {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" %}
+        {% if key != "slug" and key != "Video Title" and key != "Count" and key != "Weight" %}
           {% set display_key = "Last Period" if key == "Last Round" else ("YouTube Link" if key == "Video" else key) %}
           {% set is_sensitive = key in ["Win / Loss", "Pin?", "Last Round", "Last Period"] %}
           {% set is_readonly_edit = key in ["Date Added"] %}
@@ -165,6 +168,20 @@ permalink: "/{{ item.slug }}/"
               <td data-suggest-field="{{ key }}" data-suggest-value="{{ value }}"{% if is_readonly_edit %} data-readonly-edit="1"{% endif %}>{{ value }}</td>
             {% endif %}
           </tr>
+          {% if key == "Last Round" or key == "Last Period" %}
+            <tr>
+              <th>School/Team</th>
+              <td data-suggest-field="School/Team" data-suggest-value="{{ item['School/Team'] or '' }}">{{ item["School/Team"] or "" }}</td>
+            </tr>
+            <tr>
+              <th>State</th>
+              <td data-suggest-field="State" data-suggest-value="{{ item.State or '' }}">{{ item.State or "" }}</td>
+            </tr>
+            <tr>
+              <th>Weight Class</th>
+              <td data-suggest-field="Weight" data-suggest-value="{{ item.Weight or '' }}">{{ item.Weight or "" }}</td>
+            </tr>
+          {% endif %}
         {% endif %}
       {% endfor %}
       {% if not has_quality_col and video_quality %}
@@ -330,8 +347,39 @@ document.addEventListener("DOMContentLoaded", async () => {
   const iframe = document.getElementById("youtube-player");
   let player = null;
   let playerReady = false;
+  let captionsEnabled = false;
   const playbackRateStorageKey = "wrPlaybackRate";
   const previousPlaybackRateStorageKey = "wrPreviousPlaybackRate";
+
+  function disableCaptions() {
+    if (!player || !playerReady) return;
+    try {
+      if (typeof player.unloadModule === "function") player.unloadModule("captions");
+      if (typeof player.setOption === "function") {
+        player.setOption("captions", "track", {});
+        player.setOption("cc", "track", {});
+      }
+    } catch (_) {}
+    captionsEnabled = false;
+  }
+
+  function toggleCaptions() {
+    if (!player || !playerReady) return;
+    try {
+      if (captionsEnabled) {
+        disableCaptions();
+      } else {
+        if (typeof player.loadModule === "function") player.loadModule("captions");
+        const track = (typeof player.getOption === "function" && (player.getOption("captions", "track") || player.getOption("cc", "track"))) || { languageCode: "en" };
+        const chosen = track && track.languageCode ? track : { languageCode: "en" };
+        if (typeof player.setOption === "function") {
+          player.setOption("captions", "track", chosen);
+          player.setOption("cc", "track", chosen);
+        }
+        captionsEnabled = true;
+      }
+    } catch (_) {}
+  }
 
   if (iframe) {
     const playerWrap = document.getElementById("player-wrap");
@@ -344,14 +392,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     const playerUrl = new URL(iframe.src);
     playerUrl.searchParams.set("origin", window.location.origin);
     playerUrl.searchParams.set("cc_load_policy", "0");
+    playerUrl.searchParams.set("iv_load_policy", "3");
     iframe.src = playerUrl.toString();
 
     window.onYouTubeIframeAPIReady = () => {
       player = new YT.Player(iframe, {
+        playerVars: { cc_load_policy: 0 },
         events: {
           onReady: () => {
             playerReady = true;
             player.mute();
+            disableCaptions();
             const rates = player.getAvailablePlaybackRates();
             const fastestRate = rates[rates.length - 1];
             if (!Number.isFinite(previousPlaybackRate) || !rates.includes(previousPlaybackRate) || previousPlaybackRate >= fastestRate) {
@@ -361,6 +412,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (Number.isFinite(savedPlaybackRate) && rates.includes(savedPlaybackRate)) {
               player.setPlaybackRate(savedPlaybackRate);
             }
+          },
+          onStateChange: () => {
+            if (!captionsEnabled) disableCaptions();
           },
           onPlaybackRateChange: (event) => {
             const rates = player.getAvailablePlaybackRates();
@@ -431,6 +485,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (event.shiftKey && key === "p" && prevLink && prevLink.href && prevLink.getAttribute("href") !== "#" && prevLink.getAttribute("aria-disabled") !== "true") {
         event.preventDefault(); prevLink.click(); return;
+      }
+      if (!event.shiftKey && key === "c") {
+        event.preventDefault();
+        toggleCaptions();
+        return;
       }
       if (!event.shiftKey && key === "x") {
         event.preventDefault();
@@ -534,6 +593,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       return s === "" || s === "?" || /^\d{4}$/.test(s);
     }
 
+    function isValidWeight(val) {
+      const s = String(val || "").trim();
+      if (s === "" || s === "?") return true;
+      if (!/^\d+$/.test(s)) return false;
+      const n = Number(s);
+      return n >= 0 && n <= 999;
+    }
+
     function createSelect(fieldName, label, options, currentVal) {
       const select = document.createElement("select");
       select.className = "suggestion-field suggestion-select";
@@ -576,6 +643,21 @@ document.addEventListener("DOMContentLoaded", async () => {
           editor.inputMode = "numeric";
           editor.maxLength = 4;
           editor.className = "suggestion-field suggestion-year";
+          editor.dataset.field = field;
+          editor.setAttribute("aria-label", label);
+          editor.value = val;
+        } else if (field === "Weight") {
+          editor = document.createElement("input");
+          editor.type = "text";
+          editor.maxLength = 3;
+          editor.className = "suggestion-field suggestion-year";
+          editor.dataset.field = field;
+          editor.setAttribute("aria-label", label);
+          editor.value = val;
+        } else if (field === "School/Team" || field === "State") {
+          editor = document.createElement("input");
+          editor.type = "text";
+          editor.className = "suggestion-field suggestion-quality";
           editor.dataset.field = field;
           editor.setAttribute("aria-label", label);
           editor.value = val;
@@ -624,6 +706,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (field === "Year" && !isValidYear(val)) {
           statusEl.classList.remove("is-duplicate-error");
           statusEl.textContent = "Year must be ?, blank, or a numeric value between 0000 and 9999.";
+          editor.focus();
+          return;
+        }
+        if (field === "Weight" && !isValidWeight(val)) {
+          statusEl.classList.remove("is-duplicate-error");
+          statusEl.textContent = "Weight Class must be ?, blank, or a number from 0 to 999.";
           editor.focus();
           return;
         }
