@@ -27,10 +27,13 @@
   <span id="pagination-summary" class="rating-summary" aria-live="polite">1-100 of {{ wr | length }}</span>
   <a href="#" id="top-next-page" class="page-arrow" aria-label="Next page">&gt;</a>
 </div>
-{% set extra_cols = ["School/Team", "State", "Weight"] %}
-{% set col_count = 1 %}
+{% set has_video_key = false %}
 {% for key, value in wr[0] %}
-  {% if key != "slug" and key != "Video Title" and key != "Count" and key != "Weight" %}
+  {% if key == "Video" %}{% set has_video_key = true %}{% endif %}
+{% endfor %}
+{% set col_count = 2 if not has_video_key else 1 %}
+{% for key, value in wr[0] %}
+  {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" and key != "Weight" %}
     {% set col_count = col_count + 1 %}
     {% if key == "Last Round" or key == "Last Period" %}
       {% set col_count = col_count + 3 %}
@@ -42,8 +45,11 @@
   <table id="data-table" class="extra-cols-hidden">
     <colgroup>
       <col class="col-thumb-width">
+      {% if not has_video_key %}
+        <col class="col-video-width">
+      {% endif %}
       {% for key, value in wr[0] %}
-        {% if key != "slug" and key != "Video Title" and key != "Count" and key != "Weight" %}
+        {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" and key != "Weight" %}
           <col class="{% if key == 'Video' %}col-video-width{% else %}col-equal-width{% endif %}">
           {% if key == "Last Round" or key == "Last Period" %}
             <col class="col-equal-width col-extra-width">
@@ -59,8 +65,12 @@
         <th rowspan="2" class="corner-header" data-col="0" data-sort-type="slug" data-default-dir="1" title="Sort by slug" aria-label="Sort by slug"></th>
         {% set past_win_loss = false %}
         {% set label_col_idx = 1 %}
+        {% if not has_video_key %}
+          <th class="col-label col-video" data-col="{{ label_col_idx }}" data-default-dir="1">Video</th>
+          {% set label_col_idx = label_col_idx + 1 %}
+        {% endif %}
         {% for key, value in wr[0] %}
-          {% if key != "slug" and key != "Video Title" and key != "Count" and key != "Weight" %}
+          {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" and key != "Weight" %}
             {% if key == "Win / Loss" %}{% set past_win_loss = true %}{% endif %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
@@ -88,8 +98,17 @@
       {% set past_win_loss = false %}
       {% set col_idx = 1 %}
       <tr id="header-filter-row">
+        {% if not has_video_key %}
+          <th class="col-video">
+            <div class="filter-cell">
+              <input type="search" class="col-filter" data-col="{{ col_idx }}" aria-label="Video">
+              <button type="button" class="sort-btn" data-col="{{ col_idx }}" data-default-dir="1" title="Sort by Video" aria-label="Sort by Video">↕</button>
+            </div>
+          </th>
+          {% set col_idx = col_idx + 1 %}
+        {% endif %}
         {% for key, value in wr[0] %}
-          {% if key != "slug" and key != "Video Title" and key != "Count" and key != "Weight" %}
+          {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" and key != "Weight" %}
             {% if key == "Win / Loss" %}{% set past_win_loss = true %}{% endif %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
@@ -223,9 +242,15 @@
             {% set start_sec = after_t.split("&")[0] %}
           {% endif %}
         {% endif %}
+        {% if not yt_id and row.slug %}
+          {% set slug_prefix = row.slug.split("-")[0] %}
+          {% if slug_prefix | length == 11 %}
+            {% set yt_id = slug_prefix %}
+          {% endif %}
+        {% endif %}
         {% set raw_title = (row["Video Title"] or "") | trim %}
         {% set clean_title = "" if raw_title in ["", "- YouTube"] else raw_title %}
-        {% set base_title = clean_title if clean_title else (row.Video or "Match") %}
+        {% set base_title = clean_title if clean_title else (row.Video or row.slug or "Match") %}
         {% set sec_num = (start_sec | int) if start_sec else 0 %}
         {% set hh = (sec_num // 3600) %}
         {% set mm = ((sec_num % 3600) // 60) %}
@@ -259,15 +284,20 @@
               </a>
             {% endif %}
           </td>
+          {% if not has_video_key %}
+            <td class="col-video" data-sort-value="{{ video_label }}">
+              <div class="video-clamp">
+                <a href="./{{ row.slug }}/" title="{{ video_label }}">{{ video_label }}</a>
+              </div>
+            </td>
+          {% endif %}
           {% for key, value in row %}
-            {% if key != "slug" and key != "Video Title" and key != "Count" and key != "Weight" %}
+            {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" and key != "Weight" %}
               {% if key == "Video" %}
                 <td class="col-video" data-sort-value="{{ video_label }}">
-                  {% if value %}
-                    <div class="video-clamp">
-                      <a href="./{{ row.slug }}/" title="{{ video_label }}">{{ video_label }}</a>
-                    </div>
-                  {% endif %}
+                  <div class="video-clamp">
+                    <a href="./{{ row.slug }}/" title="{{ video_label }}">{{ video_label }}</a>
+                  </div>
                 </td>
               {% elseif key == "Quality" %}
                 <td class="col-quality" data-sort-value="{{ video_quality }}">{{ video_quality }}</td>
