@@ -189,20 +189,6 @@ permalink: "/{{ item.slug }}/"
               <td data-suggest-field="{{ key }}" data-suggest-value="{{ value }}"{% if is_readonly_edit %} data-readonly-edit="1"{% endif %}>{{ value }}</td>
             {% endif %}
           </tr>
-          {% if key == "Last Round" or key == "Last Period" %}
-            <tr>
-              <th>School/Team</th>
-              <td data-suggest-field="School/Team" data-suggest-value="{{ item['School/Team'] or '' }}">{{ item["School/Team"] or "" }}</td>
-            </tr>
-            <tr>
-              <th>State</th>
-              <td data-suggest-field="State" data-suggest-value="{{ item.State or '' }}">{{ item.State or "" }}</td>
-            </tr>
-            <tr>
-              <th>Weight Class</th>
-              <td data-suggest-field="Weight" data-suggest-value="{{ item.Weight or '' }}">{{ item.Weight or "" }}</td>
-            </tr>
-          {% endif %}
         {% endif %}
       {% endfor %}
       {% if not has_quality_col and video_quality %}
@@ -211,6 +197,18 @@ permalink: "/{{ item.slug }}/"
           <td data-suggest-field="Quality" data-suggest-value="{{ video_quality }}">{{ video_quality }}</td>
         </tr>
       {% endif %}
+      <tr>
+        <th>School/Team</th>
+        <td data-suggest-field="School/Team" data-suggest-value="{{ item['School/Team'] or '' }}">{{ item["School/Team"] or "" }}</td>
+      </tr>
+      <tr>
+        <th>State</th>
+        <td data-suggest-field="State" data-suggest-value="{{ item.State or '' }}">{{ item.State or "" }}</td>
+      </tr>
+      <tr>
+        <th>Weight Class</th>
+        <td data-suggest-field="Weight" data-suggest-value="{{ item.Weight or '' }}">{{ item.Weight or "" }}</td>
+      </tr>
     </tbody>
   </table>
 </div>
