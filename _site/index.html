@@ -14,7 +14,7 @@
   <div class="toolbar-left">
     <button type="button" id="reset-filters">Reset Filters</button>
     <button type="button" id="randomize-rows">Randomize</button>
-    <button type="button" id="toggle-extra-columns" aria-expanded="false">Show Columns</button>
+    <button type="button" id="toggle-extra-columns" aria-expanded="false">Show Optional</button>
   </div>
   <div class="toolbar-right">
     <a href="./submit/">Submit</a>
@@ -87448,17 +87448,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let currentPage = 0;
 
+  const extraColsStorageKey = "wrShowExtraColumns";
   function setExtraColumnsVisible(visible) {
     table.classList.toggle("extra-cols-hidden", !visible);
     if (toggleColsBtn) {
-      toggleColsBtn.textContent = visible ? "Hide Columns" : "Show Columns";
+      toggleColsBtn.textContent = visible ? "Hide Optional" : "Show Optional";
       toggleColsBtn.setAttribute("aria-expanded", visible ? "true" : "false");
     }
   }
-  setExtraColumnsVisible(false);
+  const initialExtraColsVisible = sessionStorage.getItem(extraColsStorageKey) === "1";
+  setExtraColumnsVisible(initialExtraColsVisible);
   if (toggleColsBtn) {
     toggleColsBtn.addEventListener("click", () => {
       const nextVisible = table.classList.contains("extra-cols-hidden");
+      sessionStorage.setItem(extraColsStorageKey, nextVisible ? "1" : "0");
       setExtraColumnsVisible(nextVisible);
       fitCompactColumns();
     });

@@ -27,6 +27,11 @@
 
 
 
+
+
+  
+  
+
 <title>Bristol Brawl Match 2</title>
 <link rel="stylesheet" href="../style.css">
 </head>
@@ -157,31 +162,15 @@
 <div class="table-wrap">
   <table id="detail-table">
     <tbody>
+      <tr>
+        <th>YouTube Link</th>
+        <td class="col-video" data-suggest-field="Video" data-suggest-value="https://www.youtube.com/watch?v=HUcFmD755rw">
+          <a href="https://www.youtube.com/watch?v=HUcFmD755rw" target="_blank" rel="noopener">https://www.youtube.com/watch?v=HUcFmD755rw</a>
+        </td>
+      </tr>
       
         
-          
-          
-          
-          <tr>
-            <th>School/Team</th>
-            
-              <td data-suggest-field="School/Team" data-suggest-value="Stamford">Stamford</td>
-            
-          </tr>
-          
-        
       
-        
-          
-          
-          
-          <tr>
-            <th>State</th>
-            
-              <td data-suggest-field="State" data-suggest-value="Connecticut">Connecticut</td>
-            
-          </tr>
-          
         
       
         
@@ -357,7 +346,7 @@ function findDuplicateEntry(entries, candidateUrl, ignoreId = "", ignoreSec = nu
 
 document.addEventListener("DOMContentLoaded", async () => {
   const currentSlug = "HUcFmD755rw";
-  const currentUrl = "";
+  const currentUrl = "https://www.youtube.com/watch?v=HUcFmD755rw";
   const currentVideoTitle = "Bristol Brawl Match 2";
   const currentYtId = extractYouTubeId(currentUrl);
   const currentSec = parseTimestampSeconds(currentUrl);

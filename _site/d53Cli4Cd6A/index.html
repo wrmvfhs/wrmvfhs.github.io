@@ -27,6 +27,11 @@
 
 
 
+
+
+  
+  
+
 <title>150 Merritt MVI 1521</title>
 <link rel="stylesheet" href="../style.css">
 </head>
@@ -157,31 +162,15 @@
 <div class="table-wrap">
   <table id="detail-table">
     <tbody>
+      <tr>
+        <th>YouTube Link</th>
+        <td class="col-video" data-suggest-field="Video" data-suggest-value="https://www.youtube.com/watch?v=d53Cli4Cd6A">
+          <a href="https://www.youtube.com/watch?v=d53Cli4Cd6A" target="_blank" rel="noopener">https://www.youtube.com/watch?v=d53Cli4Cd6A</a>
+        </td>
+      </tr>
       
         
-          
-          
-          
-          <tr>
-            <th>School/Team</th>
-            
-              <td data-suggest-field="School/Team" data-suggest-value="Portsmouth Abbey">Portsmouth Abbey</td>
-            
-          </tr>
-          
-        
       
-        
-          
-          
-          
-          <tr>
-            <th>State</th>
-            
-              <td data-suggest-field="State" data-suggest-value="Rhode Island">Rhode Island</td>
-            
-          </tr>
-          
         
       
         
@@ -357,7 +346,7 @@ function findDuplicateEntry(entries, candidateUrl, ignoreId = "", ignoreSec = nu
 
 document.addEventListener("DOMContentLoaded", async () => {
   const currentSlug = "d53Cli4Cd6A";
-  const currentUrl = "";
+  const currentUrl = "https://www.youtube.com/watch?v=d53Cli4Cd6A";
   const currentVideoTitle = "150 Merritt MVI 1521";
   const currentYtId = extractYouTubeId(currentUrl);
   const currentSec = parseTimestampSeconds(currentUrl);

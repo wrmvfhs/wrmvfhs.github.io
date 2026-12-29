@@ -61,6 +61,13 @@ permalink: "/{{ item.slug }}/"
 {% endif %}
 {% set page_title = (base_title + " (" + ts_label + ")") if ts_label else base_title %}
 {% set video_quality = (item.Quality or "") | trim %}
+{% set youtube_url = (item.Video or "") | trim %}
+{% if not youtube_url and yt_id %}
+  {% set youtube_url = "https://www.youtube.com/watch?v=" + yt_id %}
+  {% if sec_num > 0 %}
+    {% set youtube_url = youtube_url + "&t=" + sec_num + "s" %}
+  {% endif %}
+{% endif %}
 <title>{{ page_title }}</title>
 <link rel="stylesheet" href="../style.css">
 </head>
@@ -163,18 +170,20 @@ permalink: "/{{ item.slug }}/"
 <div class="table-wrap">
   <table id="detail-table">
     <tbody>
+      <tr>
+        <th>YouTube Link</th>
+        <td class="col-video" data-suggest-field="Video" data-suggest-value="{{ youtube_url }}">
+          {% if youtube_url %}<a href="{{ youtube_url }}" target="_blank" rel="noopener">{{ youtube_url }}</a>{% endif %}
+        </td>
+      </tr>
       {% for key, value in item %}
-        {% if key != "slug" and key != "Video Title" and key != "Count" and key != "Weight" %}
-          {% set display_key = "Last Period" if key == "Last Round" else ("YouTube Link" if key == "Video" else key) %}
+        {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" and key != "Weight" and key != "Video" %}
+          {% set display_key = "Last Period" if key == "Last Round" else key %}
           {% set is_sensitive = key in ["Win / Loss", "Pin?", "Last Round", "Last Period"] %}
           {% set is_readonly_edit = key in ["Date Added"] %}
           <tr{% if is_sensitive %} data-sensitive-row="1"{% endif %}>
             <th>{{ display_key }}</th>
-            {% if key == "Video" %}
-              <td class="col-video" data-suggest-field="{{ key }}" data-suggest-value="{{ value }}">
-                {% if value %}<a href="{{ value }}" target="_blank" rel="noopener">{{ value }}</a>{% endif %}
-              </td>
-            {% elseif key == "Quality" %}
+            {% if key == "Quality" %}
               <td data-suggest-field="{{ key }}" data-suggest-value="{{ video_quality }}">{{ video_quality }}</td>
             {% else %}
               <td data-suggest-field="{{ key }}" data-suggest-value="{{ value }}"{% if is_readonly_edit %} data-readonly-edit="1"{% endif %}>{{ value }}</td>
@@ -281,7 +290,7 @@ function findDuplicateEntry(entries, candidateUrl, ignoreId = "", ignoreSec = nu
 
 document.addEventListener("DOMContentLoaded", async () => {
   const currentSlug = {{ item.slug | dump | safe }};
-  const currentUrl = {{ (item.Video or "") | dump | safe }};
+  const currentUrl = {{ youtube_url | dump | safe }};
   const currentVideoTitle = {{ (item["Video Title"] or "") | dump | safe }};
   const currentYtId = extractYouTubeId(currentUrl);
   const currentSec = parseTimestampSeconds(currentUrl);
