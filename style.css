@@ -486,7 +486,7 @@ col.col-uniform {
   width: 110px;
 }
 col.col-school {
-  width: 240px;
+  width: 165px;
 }
 col.col-state {
   width: 130px;
@@ -560,6 +560,20 @@ col.col-state {
   min-width: 140px;
 }
 .video-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-height: 1.35;
+  max-height: 67.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#data-table td.col-school {
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+.school-clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;

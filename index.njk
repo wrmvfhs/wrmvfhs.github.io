@@ -28,7 +28,7 @@
   <a href="#" id="top-prev-page" class="page-arrow" aria-label="Previous page">&lt;</a>
   <span id="pagination-summary" class="rating-summary" aria-live="polite">1-100 of {{ wr | length }}</span>
   <a href="#" id="top-next-page" class="page-arrow" aria-label="Next page">&gt;</a>
-  <button type="button" id="toggle-extra-columns" class="toggle-extra-btn" aria-expanded="false">+ Show More</button>
+  <button type="button" id="toggle-extra-columns" class="toggle-extra-btn" aria-expanded="false">+ Show</button>
 </div>
 {% set has_video_key = false %}
 {% for key, value in wr[0] %}
@@ -324,7 +324,7 @@
             {% endif %}
           {% endfor %}
           <td class="col-rating col-compact" data-sort-value="-1" data-vote-count="0"><a href="./{{ row.slug }}/">—</a></td>
-          <td class="col-extra-col col-compact">{{ school_val }}</td>
+          <td class="col-extra-col col-compact col-school"><div class="school-clamp" title="{{ school_val }}">{{ school_val }}</div></td>
           <td class="col-extra-col col-compact">{{ state_val }}</td>
           <td class="col-extra-col col-weight col-compact" data-sort-value="{{ weight_val }}">{{ weight_val }}</td>
         </tr>
@@ -369,7 +369,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function setExtraColumnsVisible(visible) {
     table.classList.toggle("extra-cols-hidden", !visible);
     if (toggleColsBtn) {
-      toggleColsBtn.textContent = visible ? "− Show Less" : "+ Show More";
+      toggleColsBtn.textContent = visible ? "- Hide" : "+ Show";
       toggleColsBtn.setAttribute("aria-expanded", visible ? "true" : "false");
     }
     fitCompactColumns();
@@ -470,7 +470,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const schoolCol = table.querySelector("colgroup col.col-school");
     const stateCol = table.querySelector("colgroup col.col-state");
-    const schoolWidth = measureColumnContentWidth(headerRow.querySelector("th.col-school-header"), Math.max(uniformWidth, 240));
+    let schoolWidth = Math.max(uniformWidth, 165);
+    const schoolHeader = headerRow.querySelector("th.col-school-header");
+    if (schoolHeader && ctx) {
+      const visibleSampleCell = tbody.rows[0]?.cells[2] || table.querySelector("tbody td");
+      const cellCs = visibleSampleCell ? getComputedStyle(visibleSampleCell) : getComputedStyle(table);
+      const cellFont = `${cellCs.fontWeight} ${cellCs.fontSize} ${cellCs.fontFamily}`;
+      const tdPad = (parseFloat(cellCs.paddingLeft) || 0) + (parseFloat(cellCs.paddingRight) || 0);
+      ctx.font = cellFont;
+      schoolWidth = Math.max(uniformWidth, Math.ceil(ctx.measureText("Manchester Memorial").width + tdPad) + 6);
+    }
     const stateWidth = measureColumnContentWidth(headerRow.querySelector("th.col-state-header"), Math.max(uniformWidth, 130));
     if (schoolCol) schoolCol.style.width = `${schoolWidth}px`;
     if (stateCol) stateCol.style.width = `${stateWidth}px`;
