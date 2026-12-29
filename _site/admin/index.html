@@ -42,7 +42,11 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", () => {
-  const API_BASE = "/api";
+  const API_BASE = (
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1" ||
+    window.location.hostname.endsWith(".run.app")
+  ) ? "/api" : "https://wr-ratings.veryscared1.workers.dev";
   const backLink = document.getElementById("back-to-list");
   if (backLink) backLink.addEventListener("click", () => sessionStorage.setItem("wrRestoreList", "1"));
 

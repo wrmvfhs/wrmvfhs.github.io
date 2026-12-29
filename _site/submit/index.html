@@ -182,7 +182,12 @@ document.addEventListener("DOMContentLoaded", () => {
     status.classList.remove("is-duplicate-error");
     status.textContent = "Submitting...";
     try {
-      const response = await fetch("/api/video-submissions", {
+      const API_BASE = (
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1" ||
+        window.location.hostname.endsWith(".run.app")
+      ) ? "/api" : "https://wr-ratings.veryscared1.workers.dev";
+      const response = await fetch(`${API_BASE}/video-submissions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fields, website: honeypot.value })

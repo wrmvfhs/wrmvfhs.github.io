@@ -355,7 +355,11 @@
 </div>
 <script>
 document.addEventListener("DOMContentLoaded", () => {
-  const RATINGS_API_BASE = "/api";
+  const RATINGS_API_BASE = (
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1" ||
+    window.location.hostname.endsWith(".run.app")
+  ) ? "/api" : "https://wr-ratings.veryscared1.workers.dev";
   const rating_col_idx = {{ rating_col_idx }};
   const PAGE_SIZE = 100;
   const table = document.getElementById("data-table");

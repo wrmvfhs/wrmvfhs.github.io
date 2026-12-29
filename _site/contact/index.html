@@ -57,7 +57,12 @@ document.addEventListener("DOMContentLoaded", () => {
     submitButton.disabled = true;
     status.textContent = "Submitting...";
     try {
-      const response = await fetch("/api/contact", {
+      const API_BASE = (
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1" ||
+        window.location.hostname.endsWith(".run.app")
+      ) ? "/api" : "https://wr-ratings.veryscared1.workers.dev";
+      const response = await fetch(`${API_BASE}/contact`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, message, website: honeypot.value })
