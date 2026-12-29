@@ -7,6 +7,12 @@
 
 
 
+  
+  
+    
+  
+
+
 
 
 
@@ -35,6 +41,19 @@
 </div>
 <h1 class="page-heading">X120 Morales, Priscila v Vitulli, J. (Mission Vista) 02-06-25 L PIN 4:27</h1>
 
+
+  
+  
+  <div class="player-wrap" id="player-wrap">
+    <iframe
+      id="youtube-player"
+      src="https://www.youtube.com/embed/O_2mP9r53Pg?enablejsapi=1&amp;controls=1&amp;cc_load_policy=0"
+      title="X120 Morales, Priscila v Vitulli, J. (Mission Vista) 02-06-25 L PIN 4:27"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowfullscreen
+    ></iframe>
+    <div class="player-input-shield" aria-hidden="true"></div>
+  </div>
 
 
 <div class="rating-box" id="rating-widget" data-slug="O_2mP9r53Pg">
@@ -596,7 +615,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  const API_BASE = "https://wr-ratings.veryscared1.workers.dev";
+  const API_BASE = "/api";
   const suggestionWidget = document.getElementById("suggestion-widget");
   if (suggestionWidget) {
     const submitButton = document.getElementById("suggestion-submit");
@@ -783,7 +802,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (field === "Video" && findDuplicateEntry(dbEntries, val, currentYtId, currentSec)) dupConflict = true;
         fields[field] = val;
       }
-      if (dupConflict) { setDuplicateState(true); alert("Video already in database"); return; }
+      if (dupConflict) { setDuplicateState(true); return; }
 
       submitButton.disabled = true;
       cancelButton.disabled = true;

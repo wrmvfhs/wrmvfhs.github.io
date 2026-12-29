@@ -27,10 +27,22 @@ permalink: "/{{ item.slug }}/"
     {% set start_sec = after_t.split("&")[0] %}
   {% endif %}
 {% endif %}
+{% if not yt_id and item.slug %}
+  {% set slug_str = item.slug | string %}
+  {% if slug_str | length == 11 %}
+    {% set yt_id = slug_str %}
+  {% elseif (slug_str | length) > 12 and slug_str.slice(11, 12) == "-" %}
+    {% set yt_id = slug_str.slice(0, 11) %}
+    {% set tail = slug_str.slice(12) %}
+    {% if tail | int > 0 %}
+      {% set start_sec = tail %}
+    {% endif %}
+  {% endif %}
+{% endif %}
 
 {% set raw_title = (item["Video Title"] or "") | trim %}
 {% set clean_title = "" if raw_title in ["", "- YouTube"] else raw_title %}
-{% set base_title = clean_title if clean_title else (item.Video or "Match") %}
+{% set base_title = clean_title if clean_title else (item.Video or item.slug or "Match") %}
 
 {% set sec_num = (start_sec | int) if start_sec else 0 %}
 {% set hh = (sec_num // 3600) %}
@@ -531,7 +543,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  const API_BASE = "https://wr-ratings.veryscared1.workers.dev";
+  const API_BASE = "/api";
   const suggestionWidget = document.getElementById("suggestion-widget");
   if (suggestionWidget) {
     const submitButton = document.getElementById("suggestion-submit");
@@ -718,7 +730,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (field === "Video" && findDuplicateEntry(dbEntries, val, currentYtId, currentSec)) dupConflict = true;
         fields[field] = val;
       }
-      if (dupConflict) { setDuplicateState(true); alert("Video already in database"); return; }
+      if (dupConflict) { setDuplicateState(true); return; }
 
       submitButton.disabled = true;
       cancelButton.disabled = true;

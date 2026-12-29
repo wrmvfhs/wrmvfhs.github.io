@@ -43,16 +43,17 @@
       <option value="OT">OT</option>
     </select>
   </div>
+  <div class="optional-fields-heading">Optional Fields:</div>
   <div class="submission-field submission-field-narrow">
-    <label for="school-team">School/Team (optional)</label>
+    <label for="school-team">School/Team</label>
     <input id="school-team" name="School/Team" type="text">
   </div>
   <div class="submission-field submission-field-narrow">
-    <label for="state-code">State (optional)</label>
+    <label for="state-code">State</label>
     <input id="state-code" name="State" type="text">
   </div>
   <div class="submission-field submission-field-narrow">
-    <label for="weight-class">Weight Class (optional)</label>
+    <label for="weight-class">Weight Class</label>
     <input id="weight-class" name="Weight" type="text" maxlength="3">
   </div>
   <input class="suggestion-honeypot" id="video-submission-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -154,7 +155,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (findDuplicate(videoField.value)) {
       setDuplicateState(true);
-      alert("Video already in database");
       return;
     }
 
@@ -182,7 +182,7 @@ document.addEventListener("DOMContentLoaded", () => {
     status.classList.remove("is-duplicate-error");
     status.textContent = "Submitting...";
     try {
-      const response = await fetch("https://wr-ratings.veryscared1.workers.dev/video-submissions", {
+      const response = await fetch("/api/video-submissions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fields, website: honeypot.value })

@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wr</title>
+<meta name="description" content="Wrestling match video archive with filtering, sorting, ratings, and video submissions.">
+<meta property="og:title" content="Wr">
+<meta property="og:description" content="Wrestling match video archive with filtering, sorting, ratings, and video submissions.">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -50,15 +53,31 @@
       {% endif %}
       {% for key, value in wr[0] %}
         {% if key != "slug" and key != "Video Title" and key != "Count" and key != "School/Team" and key != "State" and key != "Weight" %}
-          <col class="{% if key == 'Video' %}col-video-width{% else %}col-equal-width{% endif %}">
+          {% if key == "Video" %}
+            <col class="col-video-width">
+          {% elseif key == "Win / Loss" %}
+            <col class="col-compact col-compact-winloss">
+          {% elseif key == "Pin?" %}
+            <col class="col-compact col-compact-pin">
+          {% elseif key == "Last Round" or key == "Last Period" %}
+            <col class="col-compact col-compact-period">
+          {% elseif key == "Year" %}
+            <col class="col-compact col-compact-year">
+          {% elseif key == "Date Added" %}
+            <col class="col-compact col-compact-date">
+          {% elseif key == "Quality" %}
+            <col class="col-compact col-compact-quality">
+          {% else %}
+            <col class="col-equal-width">
+          {% endif %}
           {% if key == "Last Round" or key == "Last Period" %}
             <col class="col-equal-width col-extra-width">
             <col class="col-equal-width col-extra-width">
-            <col class="col-equal-width col-extra-width">
+            <col class="col-compact col-compact-weight col-extra-width">
           {% endif %}
         {% endif %}
       {% endfor %}
-      <col class="col-equal-width">
+      <col class="col-compact col-compact-rating">
     </colgroup>
     <thead>
       <tr id="header-label-row">
@@ -74,13 +93,17 @@
             {% if key == "Win / Loss" %}{% set past_win_loss = true %}{% endif %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
+            {% set is_compact = key in ["Win / Loss", "Pin?", "Last Round", "Last Period", "Year", "Date Added", "Quality"] %}
             <th
-              class="col-label{% if key == 'Video' %} col-video{% endif %}{% if is_quality %} col-quality{% endif %}"
+              class="col-label{% if key == 'Video' %} col-video{% endif %}{% if is_quality %} col-quality{% endif %}{% if is_compact %} col-compact{% endif %}"
               data-col="{{ label_col_idx }}"
               data-default-dir="{{ -1 if past_win_loss else 1 }}"
               {% if is_quality %}data-sort-type="quality"{% endif %}
             >
-              {{ display_key }}
+              {%- if display_key == "Win / Loss" -%}Win /<br>Loss
+              {%- elseif display_key == "Last Period" -%}Last<br>Period
+              {%- elseif display_key == "Date Added" -%}Date<br>Added
+              {%- else -%}{{ display_key }}{%- endif -%}
             </th>
             {% set label_col_idx = label_col_idx + 1 %}
             {% if key == "Last Round" or key == "Last Period" %}
@@ -88,12 +111,12 @@
               {% set label_col_idx = label_col_idx + 1 %}
               <th class="col-label col-extra-col" data-col="{{ label_col_idx }}" data-default-dir="1">State</th>
               {% set label_col_idx = label_col_idx + 1 %}
-              <th class="col-label col-extra-col" data-col="{{ label_col_idx }}" data-sort-type="weight" data-default-dir="1">Weight Class</th>
+              <th class="col-label col-extra-col col-compact" data-col="{{ label_col_idx }}" data-sort-type="weight" data-default-dir="1">Weight<br>Class</th>
               {% set label_col_idx = label_col_idx + 1 %}
             {% endif %}
           {% endif %}
         {% endfor %}
-        <th class="col-label col-rating" data-col="{{ rating_col_idx }}" data-sort-type="number" data-default-dir="-1">Rating</th>
+        <th class="col-label col-rating col-compact" data-col="{{ rating_col_idx }}" data-sort-type="number" data-default-dir="-1">Rating</th>
       </tr>
       {% set past_win_loss = false %}
       {% set col_idx = 1 %}
@@ -114,7 +137,8 @@
             {% set is_quality = key == "Quality" %}
             {% set is_year = key == "Year" %}
             {% set is_date_added = key == "Date Added" %}
-            <th class="{% if key == 'Video' %}col-video{% endif %}{% if is_quality %} col-quality{% endif %}">
+            {% set is_compact = key in ["Win / Loss", "Pin?", "Last Round", "Last Period", "Year", "Date Added", "Quality"] %}
+            <th class="{% if key == 'Video' %}col-video{% endif %}{% if is_quality %} col-quality{% endif %}{% if is_compact %} col-compact{% endif %}">
               <div class="filter-cell">
                 {% if is_year %}
                   <div class="dual-slider-col" data-range-type="year" data-col="{{ col_idx }}">
@@ -181,7 +205,7 @@
                 </div>
               </th>
               {% set col_idx = col_idx + 1 %}
-              <th class="col-extra-col">
+              <th class="col-extra-col col-compact">
                 <div class="filter-cell">
                   <div class="dual-slider-col" data-range-type="weight" data-col="{{ col_idx }}">
                     <div class="dual-slider-track-wrap">
@@ -199,7 +223,7 @@
             {% endif %}
           {% endif %}
         {% endfor %}
-        <th class="col-rating">
+        <th class="col-rating col-compact">
           <div class="filter-cell">
             <div class="dual-slider-col" data-range-type="rating" data-col="{{ rating_col_idx }}">
               <div class="dual-slider-track-wrap">
@@ -243,9 +267,15 @@
           {% endif %}
         {% endif %}
         {% if not yt_id and row.slug %}
-          {% set slug_prefix = row.slug.split("-")[0] %}
-          {% if slug_prefix | length == 11 %}
-            {% set yt_id = slug_prefix %}
+          {% set slug_str = row.slug | string %}
+          {% if slug_str | length == 11 %}
+            {% set yt_id = slug_str %}
+          {% elseif (slug_str | length) > 12 and slug_str.slice(11, 12) == "-" %}
+            {% set yt_id = slug_str.slice(0, 11) %}
+            {% set tail = slug_str.slice(12) %}
+            {% if tail | int > 0 %}
+              {% set start_sec = tail %}
+            {% endif %}
           {% endif %}
         {% endif %}
         {% set raw_title = (row["Video Title"] or "") | trim %}
@@ -300,18 +330,20 @@
                   </div>
                 </td>
               {% elseif key == "Quality" %}
-                <td class="col-quality" data-sort-value="{{ video_quality }}">{{ video_quality }}</td>
+                <td class="col-quality col-compact" data-sort-value="{{ video_quality }}">{{ video_quality }}</td>
+              {% elseif key in ["Win / Loss", "Pin?", "Last Round", "Last Period", "Year", "Date Added"] %}
+                <td class="col-compact">{{ value }}</td>
               {% else %}
                 <td>{{ value }}</td>
               {% endif %}
               {% if key == "Last Round" or key == "Last Period" %}
                 <td class="col-extra-col">{{ school_val }}</td>
                 <td class="col-extra-col">{{ state_val }}</td>
-                <td class="col-extra-col col-weight" data-sort-value="{{ weight_val }}">{{ weight_val }}</td>
+                <td class="col-extra-col col-weight col-compact" data-sort-value="{{ weight_val }}">{{ weight_val }}</td>
               {% endif %}
             {% endif %}
           {% endfor %}
-          <td class="col-rating" data-sort-value="-1" data-vote-count="0"><a href="./{{ row.slug }}/">—</a></td>
+          <td class="col-rating col-compact" data-sort-value="-1" data-vote-count="0"><a href="./{{ row.slug }}/">—</a></td>
         </tr>
       {% endfor %}
     </tbody>
@@ -323,7 +355,8 @@
 </div>
 <script>
 document.addEventListener("DOMContentLoaded", () => {
-  const RATINGS_API_BASE = "https://wr-ratings.veryscared1.workers.dev";
+  const RATINGS_API_BASE = "/api";
+  const rating_col_idx = {{ rating_col_idx }};
   const PAGE_SIZE = 100;
   const table = document.getElementById("data-table");
   if (!table) return;
@@ -357,6 +390,78 @@ document.addEventListener("DOMContentLoaded", () => {
     toggleColsBtn.addEventListener("click", () => {
       const nextVisible = table.classList.contains("extra-cols-hidden");
       setExtraColumnsVisible(nextVisible);
+      fitCompactColumns();
+    });
+  }
+
+  function fitCompactColumns() {
+    const colgroupCols = Array.from(table.querySelectorAll("colgroup col"));
+    const headerRow = document.getElementById("header-label-row");
+    const filterRow = document.getElementById("header-filter-row");
+    if (!headerRow || !colgroupCols.length) return;
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const sampleCell = tbody.rows[0]?.cells[2] || table.querySelector("tbody td");
+    const cellCs = sampleCell ? getComputedStyle(sampleCell) : getComputedStyle(table);
+    const cellFont = `${cellCs.fontWeight} ${cellCs.fontSize} ${cellCs.fontFamily}`;
+
+    const labelHeaders = Array.from(headerRow.querySelectorAll("th.col-label.col-compact"));
+    labelHeaders.forEach((th) => {
+      const colIdx = Number(th.dataset.col);
+      const colEl = colgroupCols[colIdx];
+      if (!colEl) return;
+
+      const thCs = getComputedStyle(th);
+      const thFont = `${thCs.fontWeight} ${thCs.fontSize} ${thCs.fontFamily}`;
+      const thPad = (parseFloat(thCs.paddingLeft) || 0) + (parseFloat(thCs.paddingRight) || 0);
+
+      // Measure each explicit line of the compacted header label
+      const lines = th.innerHTML.split(/<br\s*\/?>/i).map((part) => {
+        const tmp = document.createElement("span");
+        tmp.innerHTML = part;
+        return (tmp.textContent || "").trim();
+      });
+      ctx.font = thFont;
+      let maxWidth = 0;
+      for (const line of lines) {
+        if (line) maxWidth = Math.max(maxWidth, ctx.measureText(line).width);
+      }
+      let required = maxWidth + thPad;
+
+      // Measure unique data values across all rows in this column
+      const tdPad = sampleCell
+        ? (parseFloat(getComputedStyle(tbody.rows[0].cells[colIdx] || sampleCell).paddingLeft) || 0) +
+          (parseFloat(getComputedStyle(tbody.rows[0].cells[colIdx] || sampleCell).paddingRight) || 0)
+        : thPad;
+      const seen = new Set();
+      ctx.font = cellFont;
+      let maxDataWidth = 0;
+      for (let i = 0; i < tbody.rows.length; i++) {
+        const text = (tbody.rows[i].cells[colIdx]?.textContent || "").trim();
+        if (!text || seen.has(text)) continue;
+        seen.add(text);
+        maxDataWidth = Math.max(maxDataWidth, ctx.measureText(text).width);
+      }
+      required = Math.max(required, maxDataWidth + tdPad);
+
+      // Ensure room for the filter input or dual-slider AND the sort button on one line
+      const filterTh = filterRow?.querySelector(`.sort-btn[data-col="${colIdx}"]`)?.closest("th");
+      if (filterTh) {
+        const filterCs = getComputedStyle(filterTh);
+        const filterPad = (parseFloat(filterCs.paddingLeft) || 0) + (parseFloat(filterCs.paddingRight) || 0);
+        const filterCell = filterTh.querySelector(".filter-cell");
+        const gap = filterCell ? (parseFloat(getComputedStyle(filterCell).gap) || 4) : 4;
+        const sortBtn = filterTh.querySelector(".sort-btn");
+        const sortWidth = sortBtn ? Math.max(24, Math.ceil(sortBtn.getBoundingClientRect().width)) : 24;
+        const hasSlider = Boolean(filterTh.querySelector(".dual-slider-col"));
+        const minControlWidth = hasSlider ? 54 : 34;
+        required = Math.max(required, minControlWidth + gap + sortWidth + filterPad);
+      }
+
+      // Include cell borders and small rounding buffer so text never clips or wraps controls
+      colEl.style.width = `${Math.ceil(required) + 4}px`;
     });
   }
 
@@ -459,7 +564,7 @@ document.addEventListener("DOMContentLoaded", () => {
       maxEl.min = "0"; maxEl.max = String(maxIdx); maxEl.step = "1"; maxEl.value = String(maxIdx);
     } else if (type === "weight") {
       minEl.min = "-1"; minEl.max = "999"; minEl.step = "1"; minEl.value = "-1";
-      maxEl.min = "-1"; maxEl.max = "999"; maxEl.step = "1"; maxEl.value = "999";
+      maxEl.min = "-1"; maxEl.max = "999"; minEl.step = "1"; maxEl.value = "999";
     }
   });
 
@@ -515,8 +620,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const span = Math.max(1, maxBound - minBound);
       const leftPct = ((minVal - minBound) / span) * 100;
       const rightPct = ((maxVal - minBound) / span) * 100;
-      fillEl.style.left = `calc(7px + ${leftPct}% * 0.84)`;
-      fillEl.style.width = `calc(${Math.max(0, rightPct - leftPct)}% * 0.84)`;
+      fillEl.style.left = `calc(6px + ${leftPct / 100} * (100% - 12px))`;
+      fillEl.style.width = `calc(${Math.max(0, rightPct - leftPct) / 100} * (100% - 12px))`;
     }
     if (readout) readout.textContent = formatRangeText(wrap, minVal, maxVal);
   }
@@ -756,9 +861,11 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       });
       applyFilters(false);
+      fitCompactColumns();
     } catch (_) {}
   }
 
+  fitCompactColumns();
   if (!restoreListState()) shuffleRows();
   loadRatings();
   window.addEventListener("pageshow", (event) => { if (event.persisted) loadRatings(); });

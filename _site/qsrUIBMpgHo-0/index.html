@@ -7,6 +7,14 @@
 
 
 
+  
+  
+    
+    
+    
+  
+
+
 
 
 
@@ -35,6 +43,19 @@
 </div>
 <h1 class="page-heading">Bethel Wildcats vs. Tecumseh Savages Dual Meet</h1>
 
+
+  
+  
+  <div class="player-wrap" id="player-wrap">
+    <iframe
+      id="youtube-player"
+      src="https://www.youtube.com/embed/qsrUIBMpgHo?enablejsapi=1&amp;controls=1&amp;cc_load_policy=0"
+      title="Bethel Wildcats vs. Tecumseh Savages Dual Meet"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowfullscreen
+    ></iframe>
+    <div class="player-input-shield" aria-hidden="true"></div>
+  </div>
 
 
 <div class="rating-box" id="rating-widget" data-slug="qsrUIBMpgHo-0">
@@ -596,7 +617,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  const API_BASE = "https://wr-ratings.veryscared1.workers.dev";
+  const API_BASE = "/api";
   const suggestionWidget = document.getElementById("suggestion-widget");
   if (suggestionWidget) {
     const submitButton = document.getElementById("suggestion-submit");
@@ -783,7 +804,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (field === "Video" && findDuplicateEntry(dbEntries, val, currentYtId, currentSec)) dupConflict = true;
         fields[field] = val;
       }
-      if (dupConflict) { setDuplicateState(true); alert("Video already in database"); return; }
+      if (dupConflict) { setDuplicateState(true); return; }
 
       submitButton.disabled = true;
       cancelButton.disabled = true;

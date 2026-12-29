@@ -7,6 +7,16 @@
 
 
 
+  
+  
+    
+    
+    
+      
+    
+  
+
+
 
 
 
@@ -21,7 +31,7 @@
 
 
 
-<title>OA Wrestling Quad Meet 1/14/23</title>
+<title>OA Wrestling Quad Meet 1/14/23 (5:23)</title>
 <link rel="stylesheet" href="../style.css">
 </head>
 <body class="item-page">
@@ -33,8 +43,23 @@
     <a id="next-video" href="#">Next →</a>
   </div>
 </div>
-<h1 class="page-heading">OA Wrestling Quad Meet 1/14/23</h1>
+<h1 class="page-heading">OA Wrestling Quad Meet 1/14/23 (5:23)</h1>
 
+
+  
+  
+    
+  
+  <div class="player-wrap" id="player-wrap">
+    <iframe
+      id="youtube-player"
+      src="https://www.youtube.com/embed/59-uCTmsTqQ?enablejsapi=1&amp;controls=1&amp;cc_load_policy=0&amp;start=323"
+      title="OA Wrestling Quad Meet 1/14/23 (5:23)"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowfullscreen
+    ></iframe>
+    <div class="player-input-shield" aria-hidden="true"></div>
+  </div>
 
 
 <div class="rating-box" id="rating-widget" data-slug="59-uCTmsTqQ-323">
@@ -47,7 +72,7 @@
     <button type="button" class="star-btn" data-rating="5" aria-label="5 stars">★</button>
   </span>
   <span class="rating-summary" id="rating-status"></span>
-  <span class="suggestion-widget" id="suggestion-widget" data-slug="59-uCTmsTqQ-323" data-title="OA Wrestling Quad Meet 1/14/23">
+  <span class="suggestion-widget" id="suggestion-widget" data-slug="59-uCTmsTqQ-323" data-title="OA Wrestling Quad Meet 1/14/23 (5:23)">
     <button type="button" class="suggestion-action" id="toggle-sensitive-btn" aria-pressed="false" aria-label="Hide Win/Loss, Pin?, and Last Period" title="Toggle Win/Loss, Pin?, and Last Period">
       <svg class="ui-icon eye-icon-open" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M1.5 12s3.8-7 10.5-7 10.5 7 10.5 7-3.8 7-10.5 7S1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
@@ -596,7 +621,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  const API_BASE = "https://wr-ratings.veryscared1.workers.dev";
+  const API_BASE = "/api";
   const suggestionWidget = document.getElementById("suggestion-widget");
   if (suggestionWidget) {
     const submitButton = document.getElementById("suggestion-submit");
@@ -783,7 +808,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (field === "Video" && findDuplicateEntry(dbEntries, val, currentYtId, currentSec)) dupConflict = true;
         fields[field] = val;
       }
-      if (dupConflict) { setDuplicateState(true); alert("Video already in database"); return; }
+      if (dupConflict) { setDuplicateState(true); return; }
 
       submitButton.disabled = true;
       cancelButton.disabled = true;
