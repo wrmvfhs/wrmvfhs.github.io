@@ -106,7 +106,7 @@
         <th class="col-label col-rating col-compact" data-col="{{ rating_col_idx }}" data-sort-type="number" data-default-dir="-1">Rating</th>
         <th class="col-label col-extra-col col-compact col-school-header" data-col="{{ rating_col_idx + 1 }}" data-default-dir="1">School/Team</th>
         <th class="col-label col-extra-col col-compact col-state-header" data-col="{{ rating_col_idx + 2 }}" data-default-dir="1">State</th>
-        <th class="col-label col-extra-col col-compact" data-col="{{ rating_col_idx + 3 }}" data-sort-type="weight" data-default-dir="1">Weight<br>Class</th>
+        <th class="col-label col-extra-col col-compact" data-col="{{ rating_col_idx + 3 }}" data-sort-type="weight" data-default-dir="-1">Weight<br>Class</th>
       </tr>
       {% set past_win_loss = false %}
       {% set col_idx = 1 %}
@@ -222,12 +222,12 @@
               <div class="dual-slider-track-wrap">
                 <div class="dual-slider-rail"></div>
                 <div class="dual-slider-fill"></div>
-                <input type="range" class="dual-knob range-min" min="-1" max="999" step="1" value="-1" aria-label="Min Weight Class">
-                <input type="range" class="dual-knob range-max" min="-1" max="999" step="1" value="999" aria-label="Max Weight Class">
+                <input type="range" class="dual-knob range-min" aria-label="Min Weight Class">
+                <input type="range" class="dual-knob range-max" aria-label="Max Weight Class">
               </div>
               <div class="dual-slider-readout" aria-live="polite"></div>
             </div>
-            <button type="button" class="sort-btn" data-col="{{ rating_col_idx + 3 }}" data-sort-type="weight" data-default-dir="1" title="Sort by Weight Class" aria-label="Sort by Weight Class">↕</button>
+            <button type="button" class="sort-btn" data-col="{{ rating_col_idx + 3 }}" data-sort-type="weight" data-default-dir="-1" title="Sort by Weight Class" aria-label="Sort by Weight Class">↕</button>
           </div>
         </th>
       </tr>
@@ -603,8 +603,12 @@ document.addEventListener("DOMContentLoaded", () => {
       minEl.min = "0"; minEl.max = String(maxIdx); minEl.step = "1"; minEl.value = "0";
       maxEl.min = "0"; maxEl.max = String(maxIdx); maxEl.step = "1"; maxEl.value = String(maxIdx);
     } else if (type === "weight") {
-      minEl.min = "-1"; minEl.max = "999"; minEl.step = "1"; minEl.value = "-1";
-      maxEl.min = "-1"; maxEl.max = "999"; minEl.step = "1"; maxEl.value = "999";
+      const weights = Array.from(tbody.rows)
+        .map((r) => parseWeightScore(r.cells[colIdx]?.textContent || ""))
+        .filter((n) => n >= 0);
+      const maxVal = weights.length ? Math.max(...weights) : 0;
+      minEl.min = "-1"; minEl.max = String(maxVal); minEl.step = "1"; minEl.value = "-1";
+      maxEl.min = "-1"; maxEl.max = String(maxVal); maxEl.step = "1"; maxEl.value = String(maxVal);
     }
   });
 
