@@ -37,6 +37,24 @@ def clean_year(raw: str | None) -> str:
     return m.group(1) if m else ""
 
 
+def extract_weight_from_title(title: str | None) -> str:
+    if not title:
+        return ""
+    text = str(title)
+    # Match standalone 2- or 3-digit numbers (allowing adjacent letters/dashes/punctuation)
+    # while skipping decimals (e.g. 95.3 FM), longer digit runs (e.g. years/scores),
+    # and video/radio units (e.g. 240p, 120fps, 95fm).
+    pattern = re.compile(
+        r"(?<![\d.])(\d{2,3})(?!\d|\.\d|\s*(?:p|fps|fm|am|mhz|khz)\b)",
+        re.IGNORECASE,
+    )
+    for match in pattern.finditer(text):
+        num = int(match.group(1))
+        if 90 <= num <= 300:
+            return str(num)
+    return ""
+
+
 def format_today_date() -> str:
     now = datetime.now()
     return f"{now.month}/{now.day}/{now.year % 100:02d}"
@@ -405,6 +423,7 @@ def main():
 
     today_str = format_today_date()
     seen_slugs: set[str] = set()
+    weights_filled = 0
     for idx, row in enumerate(rows, 1):
         url = (row.get("Video") or "").strip()
         yt_id = extract_yt_id(url)
@@ -429,13 +448,22 @@ def main():
         else:
             year = clean_year(raw_year) or (year_by_id.get(yt_id) if yt_id else "") or raw_year
 
+        raw_weight = (row.get("Weight") or "").strip()
+        if raw_weight:
+            weight = raw_weight
+        else:
+            weight = extract_weight_from_title(title)
+            if weight:
+                weights_filled += 1
+                print(f"[Weight] {row['slug']} -> {weight} (from title: {title})")
+
         date_added = (row.get("Date Added") or "").strip() or today_str
 
         row["Video Title"] = title
         row["Quality"] = quality
         row["School/Team"] = (row.get("School/Team") or "").strip()
         row["State"] = (row.get("State") or "").strip()
-        row["Weight"] = (row.get("Weight") or "").strip()
+        row["Weight"] = weight
         row["Year"] = year
         row["Date Added"] = date_added
 
@@ -444,7 +472,7 @@ def main():
         writer.writeheader()
         writer.writerows(rows)
 
-    print(f"Wrote {len(rows)} rows to {CSV_PATH}.")
+    print(f"Wrote {len(rows)} rows to {CSV_PATH} (filled {weights_filled} weights from titles).")
     push_csv_to_github(CSV_PATH, "Update enriched wr.csv")
 
 

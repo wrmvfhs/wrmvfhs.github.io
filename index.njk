@@ -28,7 +28,7 @@
   <a href="#" id="top-prev-page" class="page-arrow" aria-label="Previous page">&lt;</a>
   <span id="pagination-summary" class="rating-summary" aria-live="polite">1-100 of {{ wr | length }}</span>
   <a href="#" id="top-next-page" class="page-arrow" aria-label="Next page">&gt;</a>
-  <button type="button" id="toggle-extra-columns" class="toggle-extra-btn" aria-expanded="false">+ Show</button>
+  <button type="button" id="toggle-extra-columns" class="toggle-extra-btn" aria-expanded="false">Show -&gt;</button>
 </div>
 {% set has_video_key = false %}
 {% for key, value in wr[0] %}
@@ -369,7 +369,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function setExtraColumnsVisible(visible) {
     table.classList.toggle("extra-cols-hidden", !visible);
     if (toggleColsBtn) {
-      toggleColsBtn.textContent = visible ? "- Hide" : "+ Show";
+      toggleColsBtn.textContent = visible ? "<- Hide" : "Show ->";
       toggleColsBtn.setAttribute("aria-expanded", visible ? "true" : "false");
     }
     fitCompactColumns();
