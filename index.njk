@@ -28,7 +28,7 @@
   <a href="#" id="top-prev-page" class="page-arrow" aria-label="Previous page">&lt;</a>
   <span id="pagination-summary" class="rating-summary" aria-live="polite">1-100 of {{ wr | length }}</span>
   <a href="#" id="top-next-page" class="page-arrow" aria-label="Next page">&gt;</a>
-  <button type="button" id="toggle-extra-columns" class="toggle-extra-btn" aria-expanded="false">Show -&gt;</button>
+  <button type="button" id="toggle-extra-columns" class="toggle-extra-btn">More -&gt;</button>
 </div>
 {% set has_video_key = false %}
 {% for key, value in wr[0] %}
@@ -42,7 +42,7 @@
 {% endfor %}
 {% set rating_col_idx = col_count %}
 <div class="table-wrap">
-  <table id="data-table" class="extra-cols-hidden">
+  <table id="data-table">
     <colgroup>
       <col class="col-thumb-width">
       {% if not has_video_key %}
@@ -365,22 +365,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let currentPage = 0;
 
-  const extraColsStorageKey = "wrShowExtraColumns";
-  function setExtraColumnsVisible(visible) {
-    table.classList.toggle("extra-cols-hidden", !visible);
-    if (toggleColsBtn) {
-      toggleColsBtn.textContent = visible ? "<- Hide" : "Show ->";
-      toggleColsBtn.setAttribute("aria-expanded", visible ? "true" : "false");
-    }
-    fitCompactColumns();
-  }
-  const initialExtraColsVisible = sessionStorage.getItem(extraColsStorageKey) === "1";
-  setExtraColumnsVisible(initialExtraColsVisible);
-  if (toggleColsBtn) {
+  const tableWrap = table.parentElement;
+  if (toggleColsBtn && tableWrap) {
     toggleColsBtn.addEventListener("click", () => {
-      const nextVisible = table.classList.contains("extra-cols-hidden");
-      sessionStorage.setItem(extraColsStorageKey, nextVisible ? "1" : "0");
-      setExtraColumnsVisible(nextVisible);
+      tableWrap.scrollTo({ left: tableWrap.scrollWidth, behavior: "smooth" });
     });
   }
 
@@ -492,18 +480,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const extraUniformWidth = uniformCols.filter((c) => c.classList.contains("col-extra-width")).length * uniformWidth;
     const totalExtraWidth = (schoolCol ? schoolWidth : 0) + (stateCol ? stateWidth : 0) + extraUniformWidth;
 
-    if (table.classList.contains("extra-cols-hidden")) {
-      if (videoCol) videoCol.style.width = "";
-      table.style.width = "";
-    } else {
-      const videoWidth = Math.max(180, wrapWidth - thumbWidth - visibleUniformCount * uniformWidth);
-      if (videoCol) videoCol.style.width = `${videoWidth}px`;
-      table.style.width = `${thumbWidth + videoWidth + visibleUniformCount * uniformWidth + totalExtraWidth}px`;
-    }
+    const videoWidth = Math.max(180, wrapWidth - thumbWidth - visibleUniformCount * uniformWidth);
+    if (videoCol) videoCol.style.width = `${videoWidth}px`;
+    table.style.width = `${thumbWidth + videoWidth + visibleUniformCount * uniformWidth + totalExtraWidth}px`;
   }
-  window.addEventListener("resize", () => {
-    if (!table.classList.contains("extra-cols-hidden")) fitCompactColumns();
-  });
+  window.addEventListener("resize", fitCompactColumns);
 
   const BASE_QUALITY_STEPS = [
     { label: "360p", score: 360 },

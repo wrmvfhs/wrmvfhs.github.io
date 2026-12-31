@@ -463,7 +463,8 @@ input.suggestion-field.suggestion-quality {
 #data-table {
   width: 100%;
   table-layout: fixed;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 col.col-thumb-width {
   width: 134px;
@@ -491,20 +492,42 @@ col.col-school {
 col.col-state {
   width: 130px;
 }
-#data-table.extra-cols-hidden col.col-extra-width,
-#data-table.extra-cols-hidden th.col-extra-col,
-#data-table.extra-cols-hidden td.col-extra-col {
-  display: none;
-}
 #data-table th,
 #data-table td {
   padding: 6px;
   text-align: left;
   vertical-align: top;
   white-space: nowrap;
-  border: 1px solid #3a3a3a;
+  border-right: 1px solid #3a3a3a;
+  border-bottom: 1px solid #3a3a3a;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+#data-table thead tr:first-child th {
+  border-top: 1px solid #3a3a3a;
+}
+#data-table th.corner-header,
+#data-table tbody td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 10;
+  border-left: 1px solid #3a3a3a;
+  background: #121212;
+}
+#data-table th.col-video,
+#data-table tbody td.col-video {
+  position: sticky;
+  left: 134px;
+  z-index: 10;
+  background: #121212;
+}
+#data-table th.corner-header,
+#data-table th.col-label.col-video {
+  z-index: 30;
+  background: #181818;
+}
+#data-table tr#header-filter-row th.col-video {
+  z-index: 20;
 }
 #data-table th.col-label {
   padding: 5px 6px;
@@ -596,6 +619,7 @@ col.col-state {
 }
 .dual-slider-track-wrap {
   position: relative;
+  z-index: 0;
   width: 100%;
   height: 24px;
   background: #1e1e1e;

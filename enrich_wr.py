@@ -67,6 +67,17 @@ def extract_yt_id(url: str) -> str | None:
     return m.group(1) if m else None
 
 
+def extract_yt_id_from_row(row: dict) -> str | None:
+    yt_id = extract_yt_id(row.get("Video", ""))
+    if yt_id:
+        return yt_id
+    slug = (row.get("slug") or "").strip()
+    if not slug:
+        return None
+    m = re.match(r"^([A-Za-z0-9_-]{11})(?:-\d+)?$", slug)
+    return m.group(1) if m else None
+
+
 def parse_timestamp_seconds(raw_ts: str | None) -> int | None:
     if not raw_ts:
         return None
@@ -354,7 +365,7 @@ def main():
     year_by_id: dict[str, str] = {}
 
     for row in rows:
-        yt_id = extract_yt_id(row.get("Video", ""))
+        yt_id = extract_yt_id_from_row(row)
         if not yt_id:
             continue
         t = clean_title(row.get("Video Title"))
@@ -370,7 +381,7 @@ def main():
     unique_ids: list[str] = []
     seen_ids: set[str] = set()
     for row in rows:
-        yt_id = extract_yt_id(row.get("Video", ""))
+        yt_id = extract_yt_id_from_row(row)
         if yt_id and yt_id not in seen_ids:
             seen_ids.add(yt_id)
             unique_ids.append(yt_id)
@@ -379,7 +390,7 @@ def main():
     for row in rows:
         raw_year = (row.get("Year") or "").strip()
         if raw_year == "":
-            yt_id = extract_yt_id(row.get("Video", ""))
+            yt_id = extract_yt_id_from_row(row)
             if yt_id:
                 blank_year_ids.add(yt_id)
 
@@ -426,7 +437,7 @@ def main():
     weights_filled = 0
     for idx, row in enumerate(rows, 1):
         url = (row.get("Video") or "").strip()
-        yt_id = extract_yt_id(url)
+        yt_id = extract_yt_id_from_row(row)
 
         existing_slug = (row.get("slug") or "").strip()
         base = existing_slug or build_base_slug(url, idx)
