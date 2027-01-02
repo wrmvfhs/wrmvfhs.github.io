@@ -88,12 +88,14 @@
             {% if key == "Win / Loss" %}{% set past_win_loss = true %}{% endif %}
             {% set display_key = "Last Period" if key == "Last Round" else key %}
             {% set is_quality = key == "Quality" %}
+            {% set is_date_added = key == "Date Added" %}
             {% set is_compact = key in ["Win / Loss", "Pin?", "Last Round", "Last Period", "Year", "Date Added", "Quality"] %}
             <th
               class="col-label{% if key == 'Video' %} col-video{% endif %}{% if is_quality %} col-quality{% endif %}{% if is_compact %} col-compact{% endif %}"
               data-col="{{ label_col_idx }}"
               data-default-dir="{{ -1 if past_win_loss else 1 }}"
               {% if is_quality %}data-sort-type="quality"{% endif %}
+              {% if is_date_added %}data-sort-type="date"{% endif %}
             >
               {%- if display_key == "Win / Loss" -%}Win /<br>Loss
               {%- elseif display_key == "Last Period" -%}Last<br>Period
@@ -174,6 +176,7 @@
                   data-col="{{ col_idx }}"
                   data-default-dir="{{ -1 if past_win_loss else 1 }}"
                   {% if is_quality %}data-sort-type="quality"{% endif %}
+                  {% if is_date_added %}data-sort-type="date"{% endif %}
                   title="Sort by {{ display_key }}"
                   aria-label="Sort by {{ display_key }}"
                 >↕</button>
@@ -797,6 +800,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const aVal = (aCell?.dataset.sortValue ?? aCell?.textContent ?? "").trim();
       const bVal = (bCell?.dataset.sortValue ?? bCell?.textContent ?? "").trim();
       if (sortType === "quality") return (getQualityScore(aVal) - getQualityScore(bVal)) * sortDir;
+      if (sortType === "date") return (parseDateAdded(aVal) - parseDateAdded(bVal)) * sortDir;
       if (sortType === "weight") return (parseWeightScore(aVal) - parseWeightScore(bVal)) * sortDir;
       if (sortType === "number") {
         const diff = Number(aVal) - Number(bVal);
